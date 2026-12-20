@@ -1,0 +1,116 @@
+PHASE 5 - ACCEPTANCE TEST (D2)
+Build a Cloud Provider on vdc-cluster
+Tanggal tes : 21 Desember 2026, sekitar 01.25 - 01.45 WIB (meter memakai UTC)
+Tenant uji  : tenant-c (pelanggan: customer1, role consumer, admin tenant)
+Pelaku      : Provider membuat tenant; seorang anggota tim menjadi pelanggan dari
+              pc-campus (PC di luar cluster), hanya lewat portal dan katalog.
+Alamat      : <hub> = host hub cluster (IP asli sengaja tidak ditulis).
+
+TUJUAN
+Membuktikan bahwa pelanggan baru bisa sign-up, menjalankan container, menjangkaunya
+dari kampus, lalu membaca usage dan invoice-nya sendiri, tanpa provider menyentuh
+tenant pelanggan setelah tenant dibuat.
+
+PRASYARAT (sudah berjalan sebelum tes)
+- Cloud API (:36100), portal (:8080), layanan container (:8091, max-hosts 5) dan
+  loop meter (interval 5 menit) berjalan di hub.
+- Meter sempat berhenti setelah dihentikan manual (sampel terakhir 22.43 WIB, 20 Des)
+  dan dijalankan ulang sebelum tes. Pengukuran selama jeda itu tidak tercatat.
+
+DAFTAR TES DAN BUKTI
+
+T1. Provider membuat tenant dan akun pelanggan
+    Dilakukan : admin (provider) memakai Onboard tenant: tenant-c, admin customer1,
+                akses internet untuk guest aktif, kuota bawaan.
+    Hasil     : tenant-c terdaftar (VNI 101, subnet 10.101.20.0/24, internet on,
+                0/4 VM, $0.00). Audit log mencatat tenant.create oleh admin, 01.25.
+    Bukti     : p5-01-tenant-onboarded.png
+                p5-08-audit-log.png (baris tenant.create)
+    Status    : LULUS
+
+T2. Pelanggan login ke portal dari kampus
+    Dilakukan : customer1 login di portal dari pc-campus.
+    Hasil     : dashboard "Welcome, customer1" untuk tenant-c; kuota terlihat
+                (VM 0/4, RAM 0 MB/2 GB, campus ports 0/5); tagihan $0.00.
+                Audit log: auth.login customer1 ok, 01.26.
+    Bukti     : p5-02-customer-login.png
+    Status    : LULUS
+
+T3. Pelanggan menjalankan container
+    Dilakukan : customer1 menjalankan container "web", image nginx:alpine,
+                0.5 vCPU, 256 MB, port 80, akses "Campus ports".
+    Percobaan 1 (01.28): GAGAL. Host container ctr-tenant-c-1 dibuat, tetapi
+                host-setup berhenti dengan pesan "dockerd did not start".
+    Perbaikan : pelanggan menghapus container yang error lalu menjalankannya lagi
+                dari portal. Provider tidak mengubah apa pun di tenant-c.
+    Percobaan 2 (01.32): BERHASIL. Layanan membuat host baru ctr-tenant-c-2;
+                container Running, port kampus 47001 diteruskan ke
+                ctr-tenant-c-2:20000 lalu ke port 80 (audit: port.add 01.33).
+    Bukti     : p5-03-container-running.png (status Running, riwayat operasi
+                memuat kegagalan dan percobaan ulang)
+                p5-08-audit-log.png
+    Status    : LULUS setelah percobaan ulang. Penyebab dockerd gagal start di
+                ctr-tenant-c-1 belum diselidiki (dugaan: boot pertama lambat atau
+                node sibuk; batas tunggu skrip host-setup 60 detik).
+
+T4. Container dijangkau dari kampus
+    Dilakukan : dari pc-campus: curl http://<hub>:47001
+    Hasil     : halaman "Welcome to nginx!" diterima.
+    Bukti     : p5-04-curl-from-campus.png (alamat hub di-blur)
+    Status    : LULUS
+
+T5. Meter mengukur pemakaian tenant-c (sisi provider)
+    Dilakukan : vdc_meter.py --report --since 2026-12-20 --tenant tenant-c
+                (tanggal memakai UTC; saat tes di UTC masih 20 Des).
+    Hasil     : container-vcpu 0.0417 vCPU-hour (0.0004); disk ctr-tenant-c-1
+                0.0018 GB-month (0.0002); disk ctr-tenant-c-2 0.0009 GB-month
+                (0.0001); internet 0.25 tenant-hour (0.0005);
+                total_cost 0.0012; rate_per_hour 0.009192.
+    Bukti     : p5-07-meter-report.png
+    Status    : LULUS
+
+T6. Pelanggan membaca usage
+    Dilakukan : customer1 membuka Billing > Overview.
+    Hasil     : month to date $0.01 (0.42 jam VM, 2 VM); prakiraan akhir bulan
+                $7.87; kartu Additional metrics menampilkan Container vCPU
+                0.042 vCPU-hour, Disk 0.003 GB-month, Internet 0.25 tenant-hour.
+                Nilai dolar tampil $0.00 karena pembulatan layar.
+    Bukti     : p5-05-billing-overview.png
+    Status    : LULUS
+
+T7. Pelanggan membaca invoice
+    Dilakukan : customer1 membuka invoice INV-TENANT-C-202612 (usage so far).
+    Hasil     : jam VM ctr-tenant-c-1 0.25 h ($0.0050) dan ctr-tenant-c-2 0.17 h
+                ($0.0033), mesin medium $0.0200/h; Additional metrics sama dengan
+                laporan meter (0.0004 + 0.0002 + 0.0001 + 0.0005 = 0.0012);
+                Total $0.01 (0.0083 + 0.0012 = 0.0095, dibulatkan).
+    Bukti     : p5-06-invoice.png
+    Status    : LULUS
+
+T8. Provider tidak menyentuh tenant pelanggan
+    Dilakukan : Audit log difilter tenant-c, 7 event.
+    Hasil     : satu-satunya aksi admin adalah tenant.create (01.25). Semua aksi
+                sesudahnya oleh customer1: auth.login 01.26, key.add 01.28,
+                vm.create ctr-tenant-c-1 01.28, vm.create ctr-tenant-c-2 01.32,
+                port.add 47001/tcp 01.33, vm.delete ctr-tenant-c-1 01.39.
+    Bukti     : p5-08-audit-log.png
+    Status    : LULUS
+
+KESIMPULAN
+Alur sign-up -> container -> akses dari kampus -> usage -> invoice berjalan
+lengkap dengan satu kegagalan yang dipulihkan sendiri oleh pelanggan. Tiga tingkat
+pengukuran saling cocok: laporan meter (T5), halaman usage (T6) dan invoice (T7)
+menunjukkan angka Additional metrics yang sama.
+
+TEMUAN DAN CATATAN
+1. Host kosong ctr-tenant-c-1 (sisa percobaan 1) tetap ditagih 0.25 jam sebagai VM
+   medium sebelum dihapus pelanggan pada 01.39.
+2. Laporan meter memakai UTC. Untuk demo, --since harus memakai tanggal UTC.
+3. Alamat jaringan virtual tenant (10.101.20.x) tidak di-blur karena bukan alamat
+   lab; alamat hub di p5-03 dan p5-04 sudah di-blur.
+
+DAFTAR FILE
+p5-01-tenant-onboarded.png    p5-05-billing-overview.png
+p5-02-customer-login.png      p5-06-invoice.png
+p5-03-container-running.png   p5-07-meter-report.png
+p5-04-curl-from-campus.png    p5-08-audit-log.png

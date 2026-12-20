@@ -3,9 +3,34 @@
 All diagrams are Mermaid. They render on GitHub/GitLab, in VS Code (Markdown Preview Mermaid), or at https://mermaid.live.
 Addresses are placeholders (`<lab-pc>` = the hub host's campus address).
 
+### How to read these diagrams
+
+There are two kinds of diagram here:
+
+**Flowcharts** (1, 2, 3, 5, 6, 9, 10) show *things and how they connect*.
+- A **box** is a machine, service, container or step. The first line is its name; smaller lines underneath are details (port, size, what runs there).
+- A **diamond** `{ }` is a question/decision. Follow the arrow whose label matches the answer ("yes"/"no", "fail"/"ok").
+- A **rounded pill** `([ ])` is a start or end point (only in diagram 6).
+- A **big labelled frame** (subgraph) groups things that live together: one laptop, one network, one tenant subnet.
+- **Solid arrow `-->`**: "calls / sends traffic to / leads to". Read it as *A talks to B*. Text on the arrow says how (port, API call, protocol).
+- **Plain line `---`**: physically plugged in / on the same network, no direction implied.
+- **Dotted line `-.-`**: a side note attached to that box, not traffic.
+- **Yellow boxes**: the parts that are my responsibility ("ME").
+
+**Sequence diagrams** (4, 7, 8) show *what happens over time*.
+- Each **column** is one actor (a person, PC, or service), named at the top.
+- **Read top to bottom**: each horizontal arrow is one message, and the number on it is its order.
+- `->>` solid arrow = a request or action. `-->>` dashed arrow = the reply.
+- `-x` (arrow ending in a cross) = the message **failed** (timeout, host gone).
+- **Note boxes** spanning columns explain what is going on at that moment (timers, decisions), they are not messages.
+
+Tip: if a diagram is too big, paste just its code block into https://mermaid.live to zoom and pan.
+
 ---
 
 ## 1. The whole system: four layers on five laptops
+
+**Read it:** top frame = campus, middle frame = hub host, bottom = the lab switch and the four pullable laptops. Start at a campus box (user, demo PC, CI runner) and follow the arrows inward to see which port it enters through and which service handles it.
 
 Each layer only calls the API of the layer below it, logged in as a tenant (rule 2).
 
@@ -71,6 +96,8 @@ flowchart TB
 
 ## 2. The four layers and who owns what
 
+**Read it:** bottom to top is the stack, from hardware up to the SaaS app. Each arrow says *what API the upper layer uses* to get resources from the one below it.
+
 ```mermaid
 flowchart TB
     SAAS["SaaS: multi-tenant app<br/>(SaaS owner)"]
@@ -93,6 +120,8 @@ flowchart TB
 ---
 
 ## 3. Part 1, my role: every way into the cloud from campus
+
+**Read it:** left = a campus PC, middle = the ports exposed on the hub host, right = where each port ends up inside the lab. Ports drawn behind the diamond are filtered by `EDGE_ALLOW`; the three on top are not (see the dotted note).
 
 ```mermaid
 flowchart LR
@@ -141,6 +170,8 @@ flowchart LR
 
 ## 4. Part 1: the D1 test, step by step
 
+**Read it:** follow the numbers. Steps 1–8 are API calls to create a VM, the rest are the three ways of getting into it (direct SSH port, jump host, browser console). The last note is the negative test.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -172,6 +203,8 @@ sequenceDiagram
 ---
 
 ## 5. Part 2, my part: what one PaaS app looks like
+
+**Read it:** traffic flows top to bottom: browser → edge port 47100 → router → one of the replicas → database. The boxes on the side (`controller.py`, container service) are the control plane: they do not carry user traffic, they create/delete containers and rewrite the router's config.
 
 ```mermaid
 flowchart TB
@@ -213,6 +246,8 @@ flowchart TB
 ---
 
 ## 6. Part 2: one controller tick (every 5 s)
+
+**Read it:** this is one loop iteration. Start at *tick*, answer each diamond, and you always end at *sleep until next tick*. The upper part handles dead hosts, the middle decides how many replicas are wanted, the lower part makes reality match.
 
 ```mermaid
 flowchart TD
@@ -256,6 +291,8 @@ flowchart TD
 
 ## 7. Part 2: the laptop pull (what the lecturer will see)
 
+**Read it:** step through the numbers. The crossed arrow is the moment the laptop is unplugged; the steps after it show (a) nginx retrying so the user sees no error, then (b) the controller replacing the lost replica on another laptop.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -294,6 +331,8 @@ sequenceDiagram
 
 ## 8. Part 2: scaling under the load test
 
+**Read it:** load comes in at the top, the controller sees the higher request rate and adds replicas (creating a new host VM if no host has room), then when load stops (crossed arrow) it removes them again, one at a time.
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -325,6 +364,8 @@ sequenceDiagram
 
 ## 9. Part 2: a git push reaching production (deploy owners' pipeline, using my rolling update)
 
+**Read it:** left to right is one pipeline run. Every diamond is a check; a failure goes to *Pipeline stops* (or rollback after production), success keeps moving right until *In production*.
+
 ```mermaid
 flowchart LR
     PUSH["git push to main<br/>(SaaS repo)"] --> TEST["Runner: lint + unit tests"]
@@ -343,6 +384,8 @@ flowchart LR
 ---
 
 ## 10. Who blocks whom (team view)
+
+**Read it:** an arrow `A --> B` means *B cannot start until A is done*. Find a box and follow arrows backward to see what it waits on; everything ends at the demo. Yellow = my tasks.
 
 ```mermaid
 flowchart LR

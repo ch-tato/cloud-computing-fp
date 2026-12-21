@@ -342,7 +342,8 @@ service on 21 Dec (runbook, section 5) showed how much depends on one tmux sessi
 
 == Muhammad Quthbi Danish Abqori: network and access, PaaS router and scaling
 
-*Part 1.* My role was broad network access: everything a campus PC uses to reach the cloud. Before the build I
+*Part 1.* My role was broad network access: everything a campus PC uses to reach the cloud. I led Phase 2:
+installed and started the cloud API and the portal and set the provider password, then brought the edge up. I
 set `EDGE_ALLOW` to the campus `/18`, so the edge ports answer only campus addresses, and
 `GUEST_SSH_PASSWORD=no`, so guest SSH works with keys only. The evidence for D1 (`/docs`, the portal and SSH to a
 guest from `<campus-pc>`, #ev("p2-01")..#ev("p2-06")) and the host-ID and address plan in `provider/network.md`

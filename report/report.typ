@@ -2,7 +2,7 @@
 //   typst compile --root . report/report.typ report.pdf
 // Rule 6: no real campus addresses anywhere in this file.
 
-#set document(title: "Building a Cloud Provider on vdc-cluster", author: "Kelompok [nomor]")
+#set document(title: "Building a Cloud Provider on vdc-cluster", author: "Kelompok 7")
 #set page(paper: "a4", margin: (x: 2.2cm, y: 2.2cm), numbering: "1")
 #set text(font: "Libertinus Serif", size: 10.5pt, lang: "en")
 #set par(justify: true, leading: 0.62em)
@@ -21,7 +21,7 @@
 #align(center)[
   #text(size: 17pt, weight: "bold")[Building a Cloud Provider on vdc-cluster]
   #v(0.2em)
-  #text(size: 11pt)[Cloud Computing Final Project, Kelompok #todo[nomor]]
+  #text(size: 11pt)[Cloud Computing Final Project, Kelompok 7]
   #v(0.2em)
   #text(size: 9.5pt)[Repository: `github.com/ch-tato/cloud-computing-fp` #h(1em) Demo: Batch 2, 22 December 2026]
 ]

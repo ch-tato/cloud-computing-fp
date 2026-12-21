@@ -34,7 +34,7 @@ Change another owner's file only after telling them.
    `paasctl.py deploy <app> <image>` then `paasctl.py wait <app>`. **Never `--replicas`** on an existing app:
    it would override the autoscaler. `wait` returns when every replica runs the new image and env.
 6. **Images are public** (container hosts pull without a login): GHCR packages set to public.
-7. **Request counter**: `http://10.28.78.113:<campus port>/__router/status` with header
+7. **Request counter**: `http://<hub>:<campus port>/__router/status` with header
    `X-Router-Token: $ROUTER_TOKEN` (nginx stub_status). The controller also writes one CSV row per app per
    tick to `paas/scaler.csv` on pc-campus (`ts, app, rps, rps_smoothed, replicas, live, desired,
    container_hosts, action`): the D4 graph and metering read it.

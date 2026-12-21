@@ -49,7 +49,7 @@ ROUTER_IMAGE  = E("ROUTER_IMAGE", "nginx:alpine")
 REAP_EMPTY_AFTER = float(E("REAP_EMPTY_AFTER", "0"))   # >0: delete hosts empty this long (agree with role 5!)
 MIN_HOSTS     = int(E("MIN_HOSTS", "1"))
 CONF_PORT     = int(E("CONF_PORT", "18080"))      # routers pull their nginx config from here
-CONF_URL      = E("CONF_URL") or sys.exit("set CONF_URL, e.g. http://10.28.78.160:18080 (this PC, as the routers reach it)")
+CONF_URL      = E("CONF_URL") or sys.exit("set CONF_URL, e.g. http://<campus-pc>:18080 (this PC, as the routers reach it)")
 
 DEFAULTS = dict(port=80, env={}, mem_mb=400, cpus=0.5, replicas=2, campus_port=None,
                 autoscale=dict(enabled=False, min=2, max=4, target_rps=20))

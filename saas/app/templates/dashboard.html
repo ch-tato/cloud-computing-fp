@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ tenant.name }} · Linkwize{% endblock %}
+{% block nav %}
+  <span class="link hide-sm" style="color:var(--muted)">{{ tenant.name }}</span>
+  <form method="post" action="{{ url_for('logout') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="btn ghost sm" type="submit">Log out</button>
+  </form>
+{% endblock %}
+{% block body %}
+<main class="wrap">
+ <div class="shell">
+  <div class="head">
+    <div>
+      <h2>{{ tenant.name }}</h2>
+      <p>Only people in this workspace can see these links.</p>
+    </div>
+  </div>
+
+  <section class="stats" aria-label="Usage">
+    <div class="card stat"><div class="k">Links</div><div class="v">{{ stats.links }}</div></div>
+    <div class="card stat"><div class="k">Total clicks</div><div class="v">{{ stats.clicks }}</div></div>
+    <div class="card stat"><div class="k">Requests today</div><div class="v">{{ stats.requests_today }}</div><div class="h">metered for billing</div></div>
+    <div class="card stat"><div class="k">Requests, all time</div><div class="v">{{ stats.requests }}</div><div class="h">{{ stats.redirects }} redirects</div></div>
+  </section>
+
+  <section class="card" style="margin-bottom:18px">
+    <form class="newlink" method="post" action="{{ url_for('create_link') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div>
+        <label for="url">Destination URL</label>
+        <input id="url" name="url" type="url" required placeholder="https://example.com/a/long/address">
+      </div>
+      <div>
+        <label for="slug">Short code <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+        <input id="slug" name="slug" type="text" maxlength="32" pattern="[A-Za-z0-9_-]{3,32}" placeholder="auto">
+      </div>
+      <button class="btn" type="submit">Shorten</button>
+    </form>
+  </section>
+
+  <section class="card tablewrap">
+    {% if links %}
+    <table>
+      <thead><tr><th>Short link</th><th>Destination</th><th class="num">Clicks</th><th></th></tr></thead>
+      <tbody>
+      {% for l in links %}
+        <tr>
+          <td><a class="slug" href="{{ base }}/{{ l.slug }}" target="_blank" rel="noopener">{{ base }}/{{ l.slug }}</a></td>
+          <td class="url" title="{{ l.url }}">{{ l.url }}</td>
+          <td class="num">{{ l.clicks }}</td>
+          <td class="num">
+            <form method="post" action="{{ url_for('delete_link', link_id=l.id) }}" onsubmit="return confirm('Delete /{{ l.slug }}? The short link stops working.')">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <button class="btn danger sm" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <div class="empty"><b>No links yet</b>Paste a destination above and press Shorten.</div>
+    {% endif %}
+  </section>
+ </div>
+</main>
+{% endblock %}

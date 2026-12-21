@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Linkwize{% endblock %}
+{% block body %}
+<main class="err404">
+  <div class="c">{{ code }}</div>
+  <h2>{{ title }}</h2>
+  <p style="color:var(--muted)">{{ msg }}</p>
+  <a class="btn" href="{{ url_for('index') }}">Back home</a>
+</main>
+{% endblock %}

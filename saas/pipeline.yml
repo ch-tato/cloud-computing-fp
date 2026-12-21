@@ -1,0 +1,86 @@
+# Application pipeline. Copy to .github/workflows/saas.yml (GitHub Actions).
+# Runs on the self-hosted runner on a campus PC outside the cluster.
+# Repo secrets: REGISTRY_USER, REGISTRY_TOKEN, DATABASE_URL_STAGING, DATABASE_URL_PROD,
+#               SECRET_KEY, METRICS_TOKEN, USAGE_TOKEN, VDC_USER, VDC_PASS (PaaS tenant login).
+# Repo variables: STAGING_URL, PROD_URL, PAAS_CMD (e.g. python3 ../paas/router/paasctl.py),
+#                 STAGING_PORT, PROD_PORT (campus ports, e.g. 47101 / 47100),
+#                 PAAS_APPS (absolute path of the controller's apps.json), VDC_API, VDC_CONTAINERS.
+# The GHCR package must be public: the container service pulls without a login.
+name: saas
+on:
+  push:
+    branches: [main]
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/saas
+  PAAS: ${{ vars.PAAS_CMD || 'python3 ../paas/router/paasctl.py' }}
+  # paasctl must edit the same apps.json that controller.py reads, outside the checkout
+  PAAS_APPS: ${{ vars.PAAS_APPS }}
+  VDC_API: ${{ vars.VDC_API }}
+  VDC_CONTAINERS: ${{ vars.VDC_CONTAINERS }}
+  VDC_USER: ${{ secrets.VDC_USER }}
+  VDC_PASS: ${{ secrets.VDC_PASS }}
+
+defaults:
+  run:
+    working-directory: saas
+
+jobs:
+  test:
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -r requirements.txt
+      - run: ruff check app tests
+      - run: python -m pytest -q
+
+  build:
+    needs: test
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ secrets.REGISTRY_TOKEN }}" | docker login ghcr.io -u "${{ secrets.REGISTRY_USER }}" --password-stdin
+      - run: docker build -t "$IMAGE:${{ github.sha }}" .
+      - run: docker push "$IMAGE:${{ github.sha }}"
+
+  staging:
+    needs: build
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy staging
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_STAGING }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          USAGE_TOKEN: ${{ secrets.USAGE_TOKEN }}
+          CAMPUS_PORT: ${{ vars.STAGING_PORT }}
+        run: bash deploy.sh saas-staging "$IMAGE:${{ github.sha }}"
+      - run: bash smoke.sh "${{ vars.STAGING_URL }}"
+
+  production:
+    needs: staging
+    runs-on: self-hosted
+    steps:
+      - uses: actions/checkout@v4
+      - name: Deploy production (rolling update)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_PROD }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          USAGE_TOKEN: ${{ secrets.USAGE_TOKEN }}
+          CAMPUS_PORT: ${{ vars.PROD_PORT }}
+        run: bash deploy.sh saas "$IMAGE:${{ github.sha }}"
+      - name: Smoke test, rollback on failure
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL_PROD }}
+          SECRET_KEY: ${{ secrets.SECRET_KEY }}
+          METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          USAGE_TOKEN: ${{ secrets.USAGE_TOKEN }}
+          CAMPUS_PORT: ${{ vars.PROD_PORT }}
+        run: |
+          if ! bash smoke.sh "${{ vars.PROD_URL }}"; then
+            echo "smoke failed: rolling back to the previous commit's image"
+            bash deploy.sh saas "$IMAGE:${{ github.event.before }}"
+            exit 1
+          fi

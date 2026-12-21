@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Create workspace' if mode == 'signup' else 'Log in' }} · Linkwize{% endblock %}
+{% block body %}
+<main class="auth card">
+  {% if mode == 'signup' %}
+    <h2>Create your workspace</h2>
+  {% else %}
+    <h2>Welcome back</h2>
+    <p class="sub">Log in to your workspace.</p>
+  {% endif %}
+  {% if error %}<div class="msg error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    {% if mode == 'signup' %}
+      <label for="workspace">Workspace name</label>
+      <input id="workspace" name="workspace" type="text" maxlength="80" required value="{{ form.get('workspace','') }}" placeholder="Acme Team" autofocus>
+    {% endif %}
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" maxlength="200" required value="{{ form.get('email','') }}" placeholder="you@company.com" {% if mode=='login' %}autofocus{% endif %}>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" required autocomplete="{{ 'new-password' if mode=='signup' else 'current-password' }}">
+    <button class="btn" type="submit">{{ 'Create workspace' if mode == 'signup' else 'Log in' }}</button>
+  </form>
+  <p class="alt">
+    {% if mode == 'signup' %}Have an account? <a href="{{ url_for('login') }}">Log in</a>
+    {% else %}New here? <a href="{{ url_for('signup') }}">Create a workspace</a>{% endif %}
+  </p>
+</main>
+{% endblock %}

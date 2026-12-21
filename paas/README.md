@@ -93,7 +93,6 @@ another app has, `scale demo 9`, `env demo 1BAD=x`. The same `deploy` twice chan
 |---|---|
 | 47100 | saas |
 | 47101 | saas-staging |
-| 47102 | hello (base app, `apps.yml`) |
 | 47103 | git-URL test |
 | 47104 | D3 test (a teammate's deploy) |
 

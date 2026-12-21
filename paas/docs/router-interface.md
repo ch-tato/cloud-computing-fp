@@ -28,7 +28,7 @@ Change another owner's file only after telling them.
 3. **Router config is pulled**, not pushed: every router fetches `CONF_URL/<app>-router.conf` (served by the
    controller on pc-campus `:18080`, header `X-Router-Token`) and reloads nginx when it changes. Reason: the
    kit's `vdc-host exec` takes one-word commands only.
-4. **Campus ports**: 47100 saas, 47101 saas-staging, 47102 hello, 47103 git-URL test, 47104 D3 test.
+4. **Campus ports**: 47100 saas, 47101 saas-staging, 47103 git-URL test, 47104 D3 test.
    The router's port is booked through the cloud API with that number, so the URL survives a recreated router.
 5. **Pipelines** (B) run on pc-campus as `paas-ci`, and only call:
    `paasctl.py deploy <app> <image>` then `paasctl.py wait <app>`. **Never `--replicas`** on an existing app:
@@ -40,7 +40,7 @@ Change another owner's file only after telling them.
    container_hosts, action`): the D4 graph and metering read it.
 8. **SaaS health URL**: `/health` answering 200 (smoke test of the pipeline). Its database must be shared by
    all replicas and must not sit on a laptop that can be pulled: SaaS and router owners decide where.
-9. **Billed apps**: `saas` per request and app-hour; `saas-staging`, `hello` and test apps are not billed
+9. **Billed apps**: `saas` per request and app-hour; `saas-staging` and test apps are not billed
    (metering owner confirms).
 
 ## Limits

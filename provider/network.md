@@ -8,12 +8,12 @@ Source: `./cluster.sh list`, `hubctl nodes`, `edge status` and each PC's `host.c
 
 | PC | Owner | Host ID | Role (`host.conf`) | PC on the underlay (`LABPC_IP`) | Spokes (underlay address) | RAM per spoke |
 |---|---|---|---|---|---|---|
-| `<hub>` (lab PC) | TODO | 1 | `main` | 10.20.1.1 | hub VM (10.20.0.2) | 1977 MB |
-| `<laptop-2>` | TODO | 2 | `worker` | 10.20.2.1 | hv201 (10.20.2.101), hv202 (10.20.2.102) | 1977 MB |
-| `<laptop-3>` | TODO | 3 | `worker` | 10.20.3.1 | hv301 (10.20.3.101), hv302 (10.20.3.102) | 1977 MB |
-| `<laptop-4>` | TODO | 4 | `worker` | 10.20.4.1 | hv401 (10.20.4.101), hv402 (10.20.4.102) | 1977 MB |
-| `<laptop-5>` | TODO | 5 | `worker` | 10.20.5.1 | hv501 (10.20.5.101), hv502 (10.20.5.102) | 1977 MB |
-| `<campus-pc>` | TODO | - | not in the cluster | - | - | - |
+| `<hub>` (lab PC, `pc-hub`) | TODO | 1 | `main` | 10.20.1.1 | hub VM (10.20.0.2) | 1977 MB |
+| `<laptop-2>` (`pc-1`) | TODO | 2 | `worker` | 10.20.2.1 | hv201 (10.20.2.101), hv202 (10.20.2.102) | 1977 MB |
+| `<laptop-3>` (`pc-2`) | TODO | 3 | `worker` | 10.20.3.1 | hv301 (10.20.3.101), hv302 (10.20.3.102) | 1977 MB |
+| `<laptop-4>` (`pc-3`) | TODO | 4 | `worker` | 10.20.4.1 | hv401 (10.20.4.101), hv402 (10.20.4.102) | 1977 MB |
+| `<laptop-5>` (`pc-4`) | TODO | 5 | `worker` | 10.20.5.1 | hv501 (10.20.5.101), hv502 (10.20.5.102) | 1977 MB |
+| `<campus-pc>` (`pc-campus`) | TODO | - | not in the cluster | - | - | - |
 
 Naming rule: laptop `N` runs spokes `hvN01` and `hvN02` at `10.20.N.101` and `10.20.N.102`.
 Pulling laptop `N` removes both of its spokes at once, which is why the scheduler spreads by laptop (`laptopspread`).

@@ -21,11 +21,11 @@ How this log was filled (remove this comment before the report):
 | 2026-12-20 ≤ 13:24 | TODO | `<laptop-2>`..`<laptop-5>` | `./cluster.sh host init N`, `net-up`, `spoke add 2` (WireGuard endpoint `<hub>`) | Phase 1: every laptop joins as two spokes, hv201..hv502 (first guest placed on hv401 at 13:24) |
 | 2026-12-20 13:10 | TODO | `<hub>` | `./cluster.sh autostart on`, `./cluster.sh boot` | The hub, edge and cloud API come back by themselves after a reboot |
 | 2026-12-20 13:24 | TODO | `<hub>` | Test guests of tenant `tenant-a` placed on the spokes (e.g. `a4` on hv401) | Phase 1 done-when: a test guest runs on each laptop |
-| 2026-12-20 13:27 | TODO | `<hub>` | `./cluster.sh cloud install` | Phase 2: install the cloud API |
-| 2026-12-20 13:28 | TODO | `<hub>` | `./cluster.sh cloud start`; set the provider password; start `portal.py` | Phase 2: cloud API (:36100) and portal (:8080) |
+| 2026-12-20 13:27 | Muhammad Quthbi Danish Abqori | `<hub>` | `./cluster.sh cloud install` | Phase 2: install the cloud API |
+| 2026-12-20 13:28 | Muhammad Quthbi Danish Abqori | `<hub>` | `./cluster.sh cloud start`; set the provider password; start `portal.py` | Phase 2: cloud API (:36100) and portal (:8080) |
 | 2026-12-20 13:41 | TODO | `<hub>` | `./cluster.sh mtu-check` (twice) | Check that 1600-byte underlay frames pass the tunnels |
-| 2026-12-20 13:47 | TODO | `<hub>` | `GUEST_SSH_PASSWORD=no` and `EDGE_ALLOW=<campus-range>/18` in `cluster.conf`, then `./cluster.sh edge up` | Phase 2: edge ports reachable from campus only; guest SSH by key only |
-| 2026-12-20 ≤ 14:31 | TODO | `<campus-pc>` | Opened `/docs` and the portal, created a VM, SSH through its guest port | D1 done-when (evidence `p2-02`..`p2-06`) |
+| 2026-12-20 13:47 | Muhammad Quthbi Danish Abqori | `<hub>` | `GUEST_SSH_PASSWORD=no` and `EDGE_ALLOW=<campus-range>/18` in `cluster.conf`, then `./cluster.sh edge up` | Phase 2: edge ports reachable from campus only; guest SSH by key only |
+| 2026-12-20 ≤ 14:31 | Muhammad Quthbi Danish Abqori | `<campus-pc>` | Opened `/docs` and the portal, created a VM, SSH through its guest port | D1 done-when (evidence `p2-02`..`p2-06`) |
 | 2026-12-20 14:22 | TODO | `<hub>` | `./cluster.sh image add alpine <alpine-3.22.8 cloud-init image> --user alpine --mem 512` | Phase 3: Alpine image for VMs and container hosts |
 | 2026-12-20 ≤ 14:34 | TODO | `<hub>` | Flavors, default quotas; `python3 vdc_containers.py --api http://127.0.0.1:36100 --host-image alpine --host-flavor medium --max-hosts 2` | Phase 3: service catalog and container service |
 | 2026-12-20 14:34 | TODO | `<campus-pc>` | Tenant `tenant-b` ran `nginx:alpine` from the portal (host `ctr-tenant-b-1` on hv202), reached it on a campus port | Phase 3 done-when (evidence `p3-04`, `p3-05`) |

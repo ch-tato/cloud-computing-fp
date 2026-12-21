@@ -1,0 +1,4 @@
+# Base apps the PaaS must always run. site.yml deploys the ones that are missing and never
+# redeploys an existing one, so the image a pipeline rolled out (saas:<sha>) is not overwritten.
+paas_apps:
+  - {name: hello, image: "nginxdemos/hello:plain-text", campus_port: 47102, replicas: 2}

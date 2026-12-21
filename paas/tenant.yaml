@@ -1,0 +1,7 @@
+# The PaaS tenant's own resources, declared for vdc.py (iac-lab): run by up.sh
+#   python3 cloud2023/iac-lab/vdc.py apply -y -f paas/tenant.yaml
+# Container hosts (ctr-paas-N) are VMs too, but the container service makes and removes them,
+# so they are not listed here; vdc.py only touches what this file created.
+keys:
+  - ~/.ssh/id_ed25519.pub        # the runner's key: ssh to the container hosts for debugging
+vms: []

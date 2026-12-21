@@ -10,8 +10,9 @@ Every INTERVAL seconds it compares apps.json (what we want) with the container s
   2. router         every app has <app>-router (nginx:alpine, expose internal) and ONE campus
                     port booked through the cloud API, pinned to apps.json "campus_port" so
                     the URL survives the router being recreated.
-  3. upstreams      the router's nginx config lists the running replicas; it is pushed with
-                    the container service's exec and reloaded only when it changes.
+  3. upstreams      the router's nginx config lists the running replicas; the controller serves
+                    it on CONF_URL/<router>.conf and the router pulls it every 2 s, reloading
+                    only when it changes (the kit's exec takes one-word commands only).
   4. scaling        requests/s from the router's counter -> desired replicas (fast up,
                     one step down after DOWN_STABLE s of low load).
   5. converge       create / delete replicas until the count matches; a changed image or env
@@ -22,10 +23,12 @@ Only the cloud API and the container service are used (rule 2). Run it on a mach
 never pulled: the CI runner campus PC (REACH=campus) or the main PC (REACH=internal).
 """
 import csv
+import http.server
 import json
 import math
 import os
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -45,6 +48,8 @@ DOWN_COOLDOWN = float(E("DOWN_COOLDOWN", "60"))
 ROUTER_IMAGE  = E("ROUTER_IMAGE", "nginx:alpine")
 REAP_EMPTY_AFTER = float(E("REAP_EMPTY_AFTER", "0"))   # >0: delete hosts empty this long (agree with role 5!)
 MIN_HOSTS     = int(E("MIN_HOSTS", "1"))
+CONF_PORT     = int(E("CONF_PORT", "18080"))      # routers pull their nginx config from here
+CONF_URL      = E("CONF_URL") or sys.exit("set CONF_URL, e.g. http://10.28.78.160:18080 (this PC, as the routers reach it)")
 
 DEFAULTS = dict(port=80, env={}, mem_mb=400, cpus=0.5, replicas=2, campus_port=None,
                 autoscale=dict(enabled=False, min=2, max=4, target_rps=20))
@@ -67,7 +72,7 @@ class Controller:
     def __init__(self, vdc):
         self.v = vdc
         self.unknown_since = {}     # container name -> first time its state was "unknown"
-        self.pushed = {}            # router name -> (router created, conf hash)
+        self.confs = {}             # router name -> nginx config it should pull (served by serve_confs)
         self.scale = {}             # app -> scaler state
         self.empty_since = {}       # host -> first time it was seen empty
         self.lost = set()           # hosts we decided are gone, until they are deleted
@@ -170,15 +175,14 @@ class Controller:
             if not blocked:
                 log(app, "creating router")
                 self.v.ctr("POST", "", {"name": rname, "image": ROUTER_IMAGE, "ports": [80],
-                                        "expose": "internal", "mem_mb": 64, "cpus": 0.25})
+                                        "expose": "internal", "mem_mb": 64, "cpus": 0.25,
+                                        "command": vp.router_command(f"{CONF_URL}/{rname}.conf", TOKEN)})
                 action.append("router:create")
         elif router["status"] == "running" and router.get("state") == "running":
             self.ensure_campus_port(app, spec, router, ports)
             conf = vp.render_nginx(ups, TOKEN)
-            key = (router.get("created"), vp.conf_hash(conf))
-            if self.pushed.get(rname) != key:
-                vp.push_router_conf(self.v, rname, conf)
-                self.pushed[rname] = key
+            if self.confs.get(rname) != conf:
+                self.confs[rname] = conf
                 log(app, "router upstreams:", " ".join(ups) or "(none)")
         elif router["status"] == "error":
             self.v.ctr("DELETE", f"/{rname}", ok404=True)
@@ -302,9 +306,34 @@ class Controller:
                 return                                   # one per tick
 
 
+def serve_confs(confs):
+    """GET /<router>.conf with header X-Router-Token -> that router's nginx config"""
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            conf = confs.get(self.path.strip("/").removesuffix(".conf"))
+            if self.headers.get("X-Router-Token") != TOKEN:
+                code, body = 403, b"forbidden\n"
+            elif conf is None:
+                code, body = 404, b"no config yet\n"
+            else:
+                code, body = 200, conf.encode()
+            self.send_response(code)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("0.0.0.0", CONF_PORT), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+
 def main():
     c = Controller(vp.Vdc.from_env())
-    log(f"controller: apps from {APPS_FILE}, CSV {CSV_PATH}, every {INTERVAL:.0f} s, reach routers via {REACH}")
+    serve_confs(c.confs)
+    log(f"controller: apps from {APPS_FILE}, CSV {CSV_PATH}, every {INTERVAL:.0f} s, reach routers via {REACH}, "
+        f"router configs on :{CONF_PORT} ({CONF_URL})")
     while True:
         t = time.time()
         try:

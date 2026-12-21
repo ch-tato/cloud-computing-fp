@@ -18,6 +18,7 @@ Environment: VDC_API, VDC_CONTAINERS, VDC_USER, VDC_PASS, PAAS_APPS (default app
 """
 import argparse
 import os
+import re
 import sys
 import time
 
@@ -25,6 +26,51 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vdcpaas as vp  # noqa: E402
 
 APPS = os.environ.get("PAAS_APPS", "apps.json")
+
+# limits of this cluster: 5 container hosts per tenant (vdc_containers.py --max-hosts 5), a medium host
+# has 1024 - 256 MB for containers, campus ports 47000-47999 are the edge's tenant ports
+APP_NAME = re.compile(r"^[a-z][a-z0-9-]{0,19}$")
+ENV_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+MAX_REPLICAS = 4
+CAMPUS_PORTS = range(47000, 48000)
+MEM_MB = range(64, 769)
+
+
+def check(o, apps):
+    """refuse bad input before apps.json is touched; exits with a message"""
+    def bad(msg):
+        sys.exit(f"paasctl {o.cmd}: {msg}")
+
+    if o.cmd != "deploy":
+        if o.cmd in ("scale", "autoscale", "env"):
+            need(apps, o.app)
+    elif not APP_NAME.match(o.app) or re.search(r"-(router|\d+)$", o.app):
+        bad(f"app name {o.app!r}: 1-20 of a-z 0-9 -, starting with a letter, "
+            "not ending in -router or -<number> (those are its containers' names)")
+    elif not o.image or any(ch.isspace() for ch in o.image):
+        bad(f"image {o.image!r}: e.g. nginxdemos/hello:plain-text")
+    elif o.app not in apps and o.campus_port is None:
+        bad(f"new app {o.app}: give --campus-port (47000-47999), its URL is http://<lab-pc>:<port>/")
+    elif o.campus_port is not None and o.campus_port not in CAMPUS_PORTS:
+        bad(f"--campus-port {o.campus_port}: must be 47000-47999")
+    elif o.campus_port is not None and (other := next(
+            (a for a, s in apps.items() if a != o.app and s.get("campus_port") == o.campus_port), None)):
+        bad(f"--campus-port {o.campus_port} is already used by app {other}")
+    elif o.port is not None and not 1 <= o.port <= 65535:
+        bad(f"--port {o.port}: the app's port inside the container, 1-65535")
+    elif o.mem is not None and o.mem not in MEM_MB:
+        bad(f"--mem {o.mem}: {MEM_MB.start}-{MEM_MB.stop - 1} MB (a container host has 768 MB for containers)")
+    elif o.replicas is not None and not 1 <= o.replicas <= MAX_REPLICAS:
+        bad(f"--replicas {o.replicas}: 1-{MAX_REPLICAS}")
+    if o.cmd == "scale" and not 1 <= o.n <= MAX_REPLICAS:
+        bad(f"{o.n} replicas: 1-{MAX_REPLICAS} (5 container hosts, the router needs room too)")
+    if o.cmd == "autoscale" and not (1 <= o.min <= o.max <= MAX_REPLICAS and o.target_rps > 0):
+        bad(f"want 1 <= MIN <= MAX <= {MAX_REPLICAS} and TARGET_RPS > 0")
+    if o.cmd == "env":
+        for pair in o.pairs:
+            k, eq, _ = pair.partition("=")
+            if not eq or not ENV_KEY.match(k):
+                bad(f"{pair!r}: KEY=VALUE (KEY= removes it), KEY of A-Z a-z 0-9 _")
 
 
 def main():
@@ -45,6 +91,7 @@ def main():
     o = ap.parse_args()
 
     apps = vp.load_apps(APPS)
+    check(o, apps)
     if o.cmd == "deploy":
         cur = apps.get(o.app, {})
         cur["image"] = o.image
@@ -101,12 +148,17 @@ def main():
                 print(v.ctr("GET", f"/{c['name']}/logs?tail={o.tail}").get("logs", ""))
         elif o.cmd == "wait":
             need(apps, o.app)
-            want = apps[o.app]["image"]
+            spec = apps[o.app]
+            want, want_env = spec["image"], spec.get("env") or {}
+            auto = spec.get("autoscale") or {}
+            count = auto.get("min", 2) if auto.get("enabled") else spec.get("replicas", 2)  # controller defaults
             end = time.time() + o.timeout
             while time.time() < end:
                 reps = vp.replicas_of(o.app, v.ctr("GET", "?state=true", timeout=120))
-                ok = [c for c in reps if c["image"] == want and c.get("state") == "running"]
-                if reps and len(ok) == len(reps):
+                # env too: after `env` the replicas are rolled like after a new image
+                ok = [c for c in reps if c["image"] == want and (c.get("env") or {}) == want_env
+                      and c.get("state") == "running"]
+                if reps and len(ok) == len(reps) and len(ok) >= count:
                     print(f"{o.app}: {len(ok)} replica(s) on {want}")
                     return
                 time.sleep(5)

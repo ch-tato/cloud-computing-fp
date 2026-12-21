@@ -170,18 +170,22 @@ def conf_hash(conf):
     return hashlib.sha1(conf.encode()).hexdigest()[:12]
 
 
-def push_router_conf(vdc, router_name, conf):
-    """write the config into the router through the container service's exec, test it, reload"""
-    script = (
-        "cat > /tmp/new.conf <<'VDCEOF'\n" + conf + "VDCEOF\n"
-        "cp /etc/nginx/conf.d/default.conf /tmp/old.conf 2>/dev/null\n"
-        "cp /tmp/new.conf /etc/nginx/conf.d/default.conf\n"
-        "if nginx -t 2>/tmp/t.log; then nginx -s reload && echo reloaded; "
-        "else cp /tmp/old.conf /etc/nginx/conf.d/default.conf; cat /tmp/t.log; exit 1; fi\n")
-    r = vdc.ctr("POST", f"/{router_name}/exec", {"command": ["sh", "-c", script]}, timeout=60)
-    if r.get("exit_code") != 0:
-        raise VdcError(500, f"{router_name}: config push failed: {r.get('output', '')[-400:]}")
-    return r
+def router_command(conf_url, token):
+    """the router's own command: start nginx, then every 2 s pull its config from the controller
+    and reload when it changed (nginx -t first; a bad config keeps the old one).
+    Pull instead of push: the kit's `vdc-host exec` refuses any command of more than one word."""
+    loop = (
+        "nginx\n"
+        "while :; do\n"
+        f"  if wget -q -T 3 --header 'X-Router-Token: {token}' -O /tmp/new.conf '{conf_url}' "
+        "&& ! cmp -s /tmp/new.conf /etc/nginx/conf.d/default.conf; then\n"
+        "    cp /etc/nginx/conf.d/default.conf /tmp/old.conf\n"
+        "    cp /tmp/new.conf /etc/nginx/conf.d/default.conf\n"
+        "    if nginx -t 2>/dev/null; then nginx -s reload; else cp /tmp/old.conf /etc/nginx/conf.d/default.conf; fi\n"
+        "  fi\n"
+        "  sleep 2\n"
+        "done\n")
+    return ["sh", "-c", loop]
 
 
 def router_requests(base_url, token, timeout=4):

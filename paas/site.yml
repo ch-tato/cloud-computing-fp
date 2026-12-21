@@ -1,0 +1,76 @@
+# The PaaS on the runner (pc-campus), declarative: run it as often as you like, the second run
+# reports changed=0. up.sh runs it after vdc.py; by hand:
+#   set -a; . ~/paas.env; set +a; ~/paas-venv/bin/ansible-playbook -K paas/site.yml
+- name: PaaS on the runner
+  hosts: localhost
+  connection: local
+  vars_files: [apps.yml]
+  vars:
+    paas_user: "{{ lookup('env', 'USER') }}"
+    paas_dir: "{{ playbook_dir }}"
+    paas_env: "{{ lookup('env', 'HOME') }}/paas.env"
+    vdc_api: "{{ lookup('env', 'VDC_API') }}"
+  tasks:
+    - name: Settings are loaded (set -a; . ~/paas.env; set +a)
+      ansible.builtin.assert:
+        that:
+          - vdc_api | length > 0
+          - lookup('env', 'PAAS_APPS') | length > 0
+          - lookup('env', 'CONF_URL') | length > 0
+        quiet: true
+
+    - name: Log in to the cloud API as the tenant
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/auth/token"
+        method: POST
+        body_format: form-urlencoded
+        body: {username: "{{ lookup('env', 'VDC_USER') }}", password: "{{ lookup('env', 'VDC_PASS') }}"}
+      register: login
+      changed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Tenant internet is on (container hosts install Docker and pull images)
+      ansible.builtin.uri:
+        url: "{{ vdc_api }}/tenant/access"
+        headers: {Authorization: "Bearer {{ login.json.access_token }}"}
+      register: access
+      changed_when: false
+      check_mode: false
+      failed_when: not access.json.internet
+
+    - name: Controller unit
+      ansible.builtin.template:
+        src: templates/paas-controller.service.j2
+        dest: /etc/systemd/system/paas-controller.service
+        mode: "0644"
+      become: true
+      notify: restart controller
+
+    - name: Controller runs, now and after a reboot
+      ansible.builtin.systemd:
+        name: paas-controller
+        state: started
+        enabled: true
+        daemon_reload: true
+      become: true
+
+    - name: Apps the PaaS has now
+      ansible.builtin.command: python3 router/paasctl.py list
+      args: {chdir: "{{ paas_dir }}"}
+      register: have
+      changed_when: false
+      check_mode: false
+
+    - name: Base apps exist (only the missing ones are deployed)
+      ansible.builtin.command: >
+        python3 router/paasctl.py deploy {{ item.name }} {{ item.image }}
+        --campus-port {{ item.campus_port }} --replicas {{ item.replicas }}
+      args: {chdir: "{{ paas_dir }}"}
+      loop: "{{ paas_apps }}"
+      when: item.name not in (have.stdout_lines | map('split') | map('first') | list)
+
+  handlers:
+    - name: restart controller
+      ansible.builtin.systemd: {name: paas-controller, state: restarted}
+      become: true

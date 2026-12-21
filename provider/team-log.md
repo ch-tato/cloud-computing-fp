@@ -13,25 +13,25 @@ How this log was filled (remove this comment before the report):
 
 | Date (UTC) | Who | Host | Command / action | Why |
 |---|---|---|---|---|
-| 2026-12-20 12:20 | TODO | `<hub>` | `./cluster.sh host init 1` | Phase 1: this lab PC is host 1, the fixed main PC (Rule 5) |
-| 2026-12-20 12:21 | TODO | `<hub>` | `./cluster.sh init` | Phase 1: lab SSH key, underlay bridge `br-under` (MTU 1600) |
-| 2026-12-20 12:23 | TODO | `<hub>` | `./cluster.sh build` | Phase 1: build the hub and spoke images |
-| 2026-12-20 12:27 | TODO | `<hub>` | `./cluster.sh up` | Phase 1: start the hub VM |
-| 2026-12-20 12:34 | TODO | `<hub>` | `./cluster.sh host export vdc-host-pcN.tar --remote N` for N = 2, 3, 4, 5 | One join bundle per laptop; `--remote`: the laptops join over WireGuard through the campus network, not over a shared switch |
-| 2026-12-20 ≤ 13:24 | TODO | `<laptop-2>`..`<laptop-5>` | `./cluster.sh host init N`, `net-up`, `spoke add 2` (WireGuard endpoint `<hub>`) | Phase 1: every laptop joins as two spokes, hv201..hv502 (first guest placed on hv401 at 13:24) |
-| 2026-12-20 13:10 | TODO | `<hub>` | `./cluster.sh autostart on`, `./cluster.sh boot` | The hub, edge and cloud API come back by themselves after a reboot |
-| 2026-12-20 13:24 | TODO | `<hub>` | Test guests of tenant `tenant-a` placed on the spokes (e.g. `a4` on hv401) | Phase 1 done-when: a test guest runs on each laptop |
-| 2026-12-20 13:27 | Muhammad Quthbi Danish Abqori | `<hub>` | `./cluster.sh cloud install` | Phase 2: install the cloud API |
-| 2026-12-20 13:28 | Muhammad Quthbi Danish Abqori | `<hub>` | `./cluster.sh cloud start`; set the provider password; start `portal.py` | Phase 2: cloud API (:36100) and portal (:8080) |
+| 2026-12-20 12:20 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh host init 1` | Phase 1: this lab PC is host 1, the fixed main PC (Rule 5) |
+| 2026-12-20 12:21 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh init` | Phase 1: lab SSH key, underlay bridge `br-under` (MTU 1600) |
+| 2026-12-20 12:23 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh build` | Phase 1: build the hub and spoke images |
+| 2026-12-20 12:27 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh up` | Phase 1: start the hub VM |
+| 2026-12-20 12:34 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh host export vdc-host-pcN.tar --remote N` for N = 2, 3, 4, 5 | One join bundle per laptop; `--remote`: the laptops join over WireGuard through the campus network, not over a shared switch |
+| 2026-12-20 12:44 to 13:07 | Rafi Faheem Aziz | `<laptop-2>`..`<laptop-5>` | `./cluster.sh host init N`, `net-up`, `spoke add 2` (WireGuard endpoint `<hub>`) | Phase 1: every laptop joins as two spokes, hv201..hv502 (first guest placed on hv401 at 13:24) |
+| 2026-12-20 13:10 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh autostart on`, `./cluster.sh boot` | The hub, edge and cloud API come back by themselves after a reboot |
+| 2026-12-20 13:24 | Rafi Faheem Aziz | `<hub>` | Test guests of tenant `tenant-a` placed on the spokes (e.g. `a4` on hv401) | Phase 1 done-when: a test guest runs on each laptop |
+| 2026-12-20 13:27 | TODO | `<hub>` | `./cluster.sh cloud install` | Phase 2: install the cloud API |
+| 2026-12-20 13:28 | TODO | `<hub>` | `./cluster.sh cloud start`; set the provider password; start `portal.py` | Phase 2: cloud API (:36100) and portal (:8080) |
 | 2026-12-20 13:41 | TODO | `<hub>` | `./cluster.sh mtu-check` (twice) | Check that 1600-byte underlay frames pass the tunnels |
-| 2026-12-20 13:47 | Muhammad Quthbi Danish Abqori | `<hub>` | `GUEST_SSH_PASSWORD=no` and `EDGE_ALLOW=<campus-range>/18` in `cluster.conf`, then `./cluster.sh edge up` | Phase 2: edge ports reachable from campus only; guest SSH by key only |
-| 2026-12-20 ≤ 14:31 | Muhammad Quthbi Danish Abqori | `<campus-pc>` | Opened `/docs` and the portal, created a VM, SSH through its guest port | D1 done-when (evidence `p2-02`..`p2-06`) |
+| 2026-12-20 13:47 | TODO | `<hub>` | `GUEST_SSH_PASSWORD=no` and `EDGE_ALLOW=<campus-range>/18` in `cluster.conf`, then `./cluster.sh edge up` | Phase 2: edge ports reachable from campus only; guest SSH by key only |
+| 2026-12-20 ≤ 14:31 | TODO | `<campus-pc>` | Opened `/docs` and the portal, created a VM, SSH through its guest port | D1 done-when (evidence `p2-02`..`p2-06`) |
 | 2026-12-20 14:22 | TODO | `<hub>` | `./cluster.sh image add alpine <alpine-3.22.8 cloud-init image> --user alpine --mem 512` | Phase 3: Alpine image for VMs and container hosts |
 | 2026-12-20 ≤ 14:34 | TODO | `<hub>` | Flavors, default quotas; `python3 vdc_containers.py --api http://127.0.0.1:36100 --host-image alpine --host-flavor medium --max-hosts 2` | Phase 3: service catalog and container service |
 | 2026-12-20 14:34 | TODO | `<campus-pc>` | Tenant `tenant-b` ran `nginx:alpine` from the portal (host `ctr-tenant-b-1` on hv202), reached it on a campus port | Phase 3 done-when (evidence `p3-04`, `p3-05`) |
 | 2026-12-20 ≤ 15:27 | TODO | `<hub>` | `cp cloud2023/vdc-portal/metrics.json provider/metrics.json`, set prices | Phase 4: meter config in our repo, not in the kit |
 | 2026-12-20 ≤ 15:27 | TODO | `<hub>` | `vdc_meter.py -c provider/metrics.json --password-file ~/.meter-pass --check`, then the loop | Phase 4: check the meter, then meter every 5 min (evidence `p4-04`, `p4-05`) |
-| 2026-12-20 15:12 | TODO | `<hub>` | `./cluster.sh mtu-check`, `host show`, `mtu-check` | TODO: why (underlay check after a problem?) |
+| 2026-12-20 15:12 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh mtu-check`, `host show`, `mtu-check` | Health sweep of the hub and every laptop: tunnels, MTU, autostart. |
 | 2026-12-20 15:31 | TODO | `<hub>` | `./cluster.sh sched install ~/laptopspread.sh` | Phase 4: install our placement policy (`provider/scheduler/laptopspread.sh`) |
 | 2026-12-20 15:43 | TODO | `<hub>` | Meter loop stopped by hand (last sample 15:43) | TODO: why it was stopped. Rounds until the restart are not metered |
 | 2026-12-20 15:57 | TODO | `<hub>` | `SCHED_DEFAULT=laptopspread` in `cluster.conf`; `./cluster.sh sched mode active` | Phase 4: the policy really places guests, spread over laptops (evidence `p4-10`, `p4-11`) |
@@ -48,17 +48,17 @@ How this log was filled (remove this comment before the report):
 | 2026-12-21 ≤ 07:01 | TODO | `<hub>` (portal, admin) | Onboard tenant `paas` (user `alice`) | Phase 6: the PaaS runs as a normal tenant (Rule 2, evidence `p6-01`, `p6-02`) |
 | 2026-12-21 07:01 | TODO | `<campus-pc>` | First PaaS apps: container hosts `ctr-paas-1` (hub), `ctr-paas-2` (hv201), then `ctr-paas-3..5` (hv301, hv401, hv501) at 07:35-07:38 | Phase 6: replicas spread over laptops by `laptopspread` |
 | 2026-12-21 07:54 | mamahda | `<campus-pc>` | `./paas/up.sh` on an empty `paas` tenant (`ctr-paas-1`, `ctr-paas-2` created again), then again: `changed=0`, vdc.py "no changes" | D3: IaC rebuilds the PaaS, second run changes nothing (evidence `p6-14`..`p6-17`) |
-| 2026-12-21 ≤ 09:09 | rafifaheem | `<campus-pc>` | Installed the self-hosted GitHub Actions runner (label `vdc`); ran `runner-smoke.yml` | CI runner on a campus PC outside the cluster |
+| 2026-12-21 ≤ 09:09 | Rafi Faheem Aziz | `<campus-pc>` | Installed the self-hosted GitHub Actions runner (label `vdc`); ran `runner-smoke.yml` | CI runner on a campus PC outside the cluster |
 | 2026-12-21 11:54 | TODO | `<campus-pc>` | PaaS scaled out: container hosts `ctr-paas-3..5` again on hv301, hv401, hv501 | More replicas, each on its own laptop |
 | 2026-12-21 12:54 | mamahda | `<campus-pc>` | PaaS controller as a systemd user unit (`paas-controller`) | `up.sh` needs no sudo (evidence `p6-21`) |
 | 2026-12-21 ≤ 13:26 | mamahda | `<campus-pc>` | A teammate deployed, opened and deleted a sample app with `paasctl.py` | D3 done-when (evidence `p6-18`..`p6-20`) |
-| 2026-12-21 13:46 | rafifaheem | GitHub, `<campus-pc>` | Pushed a commit that breaks `test_health`: the saas pipeline stopped at the test job | D4: a failing test stops the pipeline (evidence `p7-05`) |
-| 2026-12-21 13:50 | rafifaheem | GitHub, `<campus-pc>` | Pushed the fix: test, build, staging, production green | D4: a push reaches production through the pipeline (evidence `p7-06`) |
-| 2026-12-21 13:51 | TODO | `<campus-pc>` | Container host `ctr-paas-3` (hv301) created again, also at 14:01 and 14:31 | TODO: why (host deleted by scale-down and needed again, or a failed host replaced) |
+| 2026-12-21 13:46 | Rafi Faheem Aziz | GitHub, `<campus-pc>` | Pushed a commit that breaks `test_health`: the saas pipeline stopped at the test job | D4: a failing test stops the pipeline (evidence `p7-05`) |
+| 2026-12-21 13:50 | Rafi Faheem Aziz | GitHub, `<campus-pc>` | Pushed the fix: test, build, staging, production green | D4: a push reaches production through the pipeline (evidence `p7-06`) |
+| 2026-12-21 13:51 | Rafi Faheem Aziz | `<campus-pc>` | Container host `ctr-paas-3` (hv301) created again, also at 14:01 and 14:31 | The host kept failing ("dockerd did not start": the cgroups service was not running on the Alpine host). The failed hosts filled the tenant to `--max-hosts 5`, so saas run #4 stopped at staging. Fixed by starting cgroups before docker in the host setup script on `<hub>` (one-line local change), then deleting the failed host and creating it again |
 | 2026-12-21 ≤ 14:17 | mamahda | `<campus-pc>` | `paasctl.py deploy` from a git URL, then delete | Phase 6: deploy an app from a git URL (evidence `p6-22`, `p6-23`) |
 | 2026-12-21 14:23 | Raynald Ramadhani Fachriansyah | `<hub>` | New `provider/metrics.json` (vm-hours, container-hours, app-hours, app-requests, customer-requests); meter loop restarted in `vdc:0` with it | Phase 7: metering at three levels; reconcile windows start here |
-| 2026-12-21 ≤ 14:55 | rafifaheem | GitHub, `<campus-pc>` | Infra pipeline: plan, apply, second run unchanged | Phase 6 CI/CD (evidence `p7-07`..`p7-09`) |
-| 2026-12-21 15:45 | rafifaheem | GitHub, `<campus-pc>` | Demo rehearsal: pushed a one-line landing-page change, reached production through the saas pipeline | Rehearse demo step 2 |
+| 2026-12-21 ≤ 14:55 | Rafi Faheem Aziz | GitHub, `<campus-pc>` | Infra pipeline: plan, apply, second run unchanged | Phase 6 CI/CD (evidence `p7-07`..`p7-09`) |
+| 2026-12-21 15:45 | Rafi Faheem Aziz | GitHub, `<campus-pc>` | Demo rehearsal: pushed a one-line landing-page change, reached production through the saas pipeline | Rehearse demo step 2 |
 | 2026-12-21 19:41 | Muhammad Quthbi Danish Abqori | `<campus-pc>`, laptop | Two customers (`toko-ani`, `toko-budi`) signed up on the live SaaS; each sees only its own links and its own `/api/usage`; `pytest -k isolated` passed | D4: two separate customers (evidence `p7-13`..`p7-15`) |
 | 2026-12-21 ~20:05 | Muhammad Quthbi Danish Abqori | GitHub, `<campus-pc>` | `paas/router/vdcpaas.py`: router sends `proxy_set_header Host $http_host` (was `$host`); pushed to main, paas-infra apply ran `up.sh` and restarted `paas-controller` (green) | Short links of the SaaS lost the campus port (`<hub>/ani-its` instead of `<hub>:47100/ani-its`): nginx `$host` drops the port |
 | 2026-12-21 ~20:15 | Muhammad Quthbi Danish Abqori | `<campus-pc>` | Installed the load-test tool without apt: `GOBIN=$HOME/bin go install github.com/rakyll/hey@v0.1.4` | apt on `<campus-pc>` has broken dependencies (not fixed, to keep the runner safe before the demo); hey v0.1.5 needs a newer Go |

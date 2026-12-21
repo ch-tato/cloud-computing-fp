@@ -16,10 +16,10 @@ WireGuard (hosts 2-5, two spokes each). On top of the cluster:
 | Member | Role |
 |---|---|
 | Muhammad Quthbi Danish Abqori | Network and access; PaaS router and scaling |
-| Raynald Ramadhani Fachriansyah | TODO |
-| Ayesha Nayla Satrio | TODO |
-| Gilbran Mahdavikia Raja | TODO |
-| Rafi Faheem Aziz | TODO |
+| Raynald Ramadhani Fachriansyah | Metering and billing; Metering for PaaS and SaaS |
+| Ayesha Nayla Satrio | Capacity and placement; SaaS application |
+| Gilbran Mahdavikia Raja | Service catalog; PaaS deploy API and CLI |
+| Rafi Faheem Aziz | DC operations; PaaS deploy API and CLI |
 
 ## Repository layout
 

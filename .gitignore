@@ -5,3 +5,9 @@ paas/apps.json
 paas/scaler.csv
 paas/.vdc-state.json
 __pycache__/
+# personal notes and planning, kept on our own laptops only
+/Final Project - Build a Cloud Provider on vdc-cluster.*
+/diagrams.md
+/implementation.md
+/milestone.md
+/PANDUAN-KEKURANGAN.md

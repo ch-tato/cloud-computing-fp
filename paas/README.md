@@ -1,7 +1,7 @@
 # PaaS on vdc-cluster
 
 Give it an app name and an image (or a git URL with a Dockerfile); it runs the app as replicas behind an
-nginx router with **one campus URL**, `http://10.28.78.113:<campus port>/`, scales it, rolls out new
+nginx router with **one campus URL**, `http://<hub>:<campus port>/`, scales it, rolls out new
 versions one replica at a time and recreates what a pulled laptop took away.
 
 It is a normal tenant of our cloud (`paas`, user `alice`) and uses only the cloud API and the container
@@ -11,7 +11,7 @@ service API (rule 2). It never calls `docker` or `hubctl` on a host.
 you ── paasctl.py ──> apps.json ──> controller.py ──> container service API ──> container hosts ctr-paas-N
        (the CLI)      (desired)     (every 5 s)                                  ├─ <app>-router (nginx)
                                                                                  └─ <app>-1, <app>-2, ...
-campus ── http://10.28.78.113:<campus port>/ ──> <app>-router ──> replicas (tenant network)
+campus ── http://<hub>:<campus port>/ ──> <app>-router ──> replicas (tenant network)
 ```
 
 | Path | What |
@@ -27,19 +27,19 @@ campus ── http://10.28.78.113:<campus port>/ ──> <app>-router ──> re
 
 ## Where it runs
 
-On the CI runner, **pc-campus** (`10.28.78.160`, never pulled), in `~/cloud-computing-fp/paas`.
+On the CI runner, **pc-campus** (`<campus-pc>`, never pulled), in `~/cloud-computing-fp/paas`.
 
 Settings live in `~/paas.env` (mode 600, never in git):
 
 ```
-VDC_API=http://10.28.78.113:36100
-VDC_CONTAINERS=http://10.28.78.113:8091/addon/containers
+VDC_API=http://<hub>:36100
+VDC_CONTAINERS=http://<hub>:8091/addon/containers
 VDC_USER=alice
 VDC_PASS=...
 REACH=campus
 ROUTER_TOKEN=...                     # random; the metering owner reads the routers' counters with it
 PAAS_APPS=/home/pc-campus/cloud-computing-fp/paas/apps.json
-CONF_URL=http://10.28.78.160:18080   # routers pull their nginx config from the controller here
+CONF_URL=http://<campus-pc>:18080   # routers pull their nginx config from the controller here
 ```
 
 ## Build it (from an empty tenant)
@@ -66,7 +66,7 @@ set -a; . ~/paas.env; set +a
 
 | Command | Does |
 |---|---|
-| `python3 router/paasctl.py deploy demo nginxdemos/hello:plain-text --campus-port 47104` | new app, URL `http://10.28.78.113:47104/` (2 replicas by default) |
+| `python3 router/paasctl.py deploy demo nginxdemos/hello:plain-text --campus-port 47104` | new app, URL `http://<hub>:47104/` (2 replicas by default) |
 | `python3 router/paasctl.py deploy demo nginxdemos/hello:latest` | new version: rolling update, one replica at a time |
 | `python3 router/paasctl.py deploy web https://github.com/<user>/<repo>.git#main --port 8000 --campus-port 47103` | clone the repo, build its Dockerfile, push it to `PAAS_REGISTRY`, deploy it |
 | `python3 router/paasctl.py wait demo` | until every replica runs the current image and env (for CI/CD) |

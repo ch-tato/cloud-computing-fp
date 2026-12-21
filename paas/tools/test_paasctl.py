@@ -56,4 +56,25 @@ code, out = run("deploy", "hello", "nginxdemos/hello:plain-text")
 assert code == 0 and apps() == before, "the same deploy twice must not change apps.json"
 assert json.loads(apps())["hello"]["campus_port"] == 47102
 print("ok      deploy twice -> apps.json unchanged")
+
+# a git URL: stub git and docker, so no network and no registry. "docker manifest" is the public check.
+BIN = tempfile.mkdtemp()
+for name, body in (("git", 'case "$*" in *private*) exit 128;; *rev-parse*) echo abc1234;; esac'),
+                   ("docker", 'case "$*" in *manifest*) exit ${NOT_PUBLIC:-0};; esac')):
+    with open(os.path.join(BIN, name), "w") as f:
+        f.write(f"#!/bin/sh\n{body}\n")
+    os.chmod(f.name, 0o755)
+ENV.update(PATH=BIN + os.pathsep + ENV["PATH"], PAAS_REGISTRY="ghcr.io/team")
+URL = "https://github.com/team/web.git"
+before = apps()
+for env, url, why in (({}, "https://github.com/team/private.git", "git clone failed"),
+                      ({"NOT_PUBLIC": "1"}, URL, "not public")):
+    ENV.update(env)
+    code, out = run("deploy", "web", url, "--campus-port", "47103")
+    assert code != 0 and why in out and apps() == before, (url, out)
+    print("refused deploy web", url, "->", out.splitlines()[-1])
+ENV["NOT_PUBLIC"] = "0"
+code, out = run("deploy", "web", URL + "#main", "--campus-port", "47103")
+assert code == 0 and json.loads(apps())["web"]["image"] == "ghcr.io/team/web:abc1234", out
+print("ok      deploy from a git URL ->", out.splitlines()[-1])
 print("ALL OK")

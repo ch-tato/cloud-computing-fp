@@ -4,7 +4,7 @@
 It only edits apps.json (the desired state) and reads status; controller.py does the work.
 That keeps every command idempotent: running `deploy` twice with the same image changes nothing.
 
-  paasctl.py deploy APP IMAGE [--port 80] [--mem 400] [--replicas 2] [--campus-port 47100]
+  paasctl.py deploy APP IMAGE|GIT-URL[#branch] [--port 80] [--mem 400] [--replicas 2] [--campus-port 47100]
   paasctl.py scale APP N                    fixed replica count (autoscale off)
   paasctl.py autoscale APP MIN MAX TARGET_RPS
   paasctl.py env APP KEY=VALUE [...]        (KEY= removes a variable); triggers a rolling update
@@ -14,12 +14,17 @@ That keeps every command idempotent: running `deploy` twice with the same image 
   paasctl.py delete APP
   paasctl.py wait APP [--timeout 600]       until all replicas run the current image (CI/CD)
 
-Environment: VDC_API, VDC_CONTAINERS, VDC_USER, VDC_PASS, PAAS_APPS (default apps.json)
+A git URL is cloned, built with docker and pushed to PAAS_REGISTRY/<app>:<commit> (default ghcr.io/ch-tato;
+the package must be public, container hosts pull without a login), then deployed like an image.
+
+Environment: VDC_API, VDC_CONTAINERS, VDC_USER, VDC_PASS, PAAS_APPS (default apps.json), PAAS_REGISTRY
 """
 import argparse
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -36,6 +41,38 @@ CAMPUS_PORTS = range(47000, 48000)
 MEM_MB = range(64, 769)
 
 
+def is_git(src):
+    return src.startswith(("https://", "git@")) or src.split("#")[0].endswith(".git")
+
+
+def build_from_git(app, src):
+    """git URL[#branch] -> clone, docker build, push to PAAS_REGISTRY; returns the image (tag = commit)"""
+    registry = os.environ.get("PAAS_REGISTRY", "ghcr.io/ch-tato")
+    url, _, ref = src.partition("#")
+    with tempfile.TemporaryDirectory() as d:
+        code, nologin = os.path.join(d, "code"), os.path.join(d, "nologin")
+        step("git", "clone", "-q", "--depth", "1", *(["--branch", ref] if ref else []), "--", url, code)
+        image = f"{registry}/{app}:{step('git', '-C', code, 'rev-parse', '--short', 'HEAD')}"
+        print(f"{app}: building {url} -> {image}", flush=True)
+        step("docker", "build", "-q", "-t", image, code)
+        step("docker", "push", "-q", image)
+        # container hosts pull without a login: check that before the controller tries, and fails, forever
+        step("docker", "--config", nologin, "manifest", "inspect", image,
+             hint=f"{image} is pushed but not public: open the package's settings on GitHub, set its visibility "
+                  "to public, then deploy again")
+    return image
+
+
+def step(*cmd, hint=None):
+    # no git prompt: a private or mistyped repository must fail, not wait for a password.
+    # BuildKit: off by default in Docker 20.10, and many Dockerfiles need it (RUN --mount)
+    p = subprocess.run(cmd, capture_output=True, text=True,
+                       env=dict(os.environ, GIT_TERMINAL_PROMPT="0", DOCKER_BUILDKIT="1"))
+    if p.returncode:
+        sys.exit(f"paasctl deploy: {hint or ' '.join(cmd[:2]) + ' failed: ' + (p.stderr or p.stdout).strip()[-400:]}")
+    return p.stdout.strip()
+
+
 def check(o, apps):
     """refuse bad input before apps.json is touched; exits with a message"""
     def bad(msg):
@@ -48,7 +85,7 @@ def check(o, apps):
         bad(f"app name {o.app!r}: 1-20 of a-z 0-9 -, starting with a letter, "
             "not ending in -router or -<number> (those are its containers' names)")
     elif not o.image or any(ch.isspace() for ch in o.image):
-        bad(f"image {o.image!r}: e.g. nginxdemos/hello:plain-text")
+        bad(f"image {o.image!r}: e.g. nginxdemos/hello:plain-text, or a git URL with a Dockerfile")
     elif o.app not in apps and o.campus_port is None:
         bad(f"new app {o.app}: give --campus-port (47000-47999), its URL is http://<lab-pc>:<port>/")
     elif o.campus_port is not None and o.campus_port not in CAMPUS_PORTS:
@@ -93,6 +130,8 @@ def main():
     apps = vp.load_apps(APPS)
     check(o, apps)
     if o.cmd == "deploy":
+        if is_git(o.image):
+            o.image = build_from_git(o.app, o.image)
         cur = apps.get(o.app, {})
         cur["image"] = o.image
         for k, v in (("port", o.port), ("mem_mb", o.mem), ("replicas", o.replicas), ("campus_port", o.campus_port)):

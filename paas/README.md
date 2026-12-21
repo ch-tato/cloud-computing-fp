@@ -1,6 +1,6 @@
 # PaaS on vdc-cluster
 
-Give it an app name and an image; it runs the app as replicas behind an
+Give it an app name and an image (or a git URL with a Dockerfile); it runs the app as replicas behind an
 nginx router with **one campus URL**, `http://10.28.78.113:<campus port>/`, scales it, rolls out new
 versions one replica at a time and recreates what a pulled laptop took away.
 
@@ -68,6 +68,7 @@ set -a; . ~/paas.env; set +a
 |---|---|
 | `python3 router/paasctl.py deploy demo nginxdemos/hello:plain-text --campus-port 47104` | new app, URL `http://10.28.78.113:47104/` (2 replicas by default) |
 | `python3 router/paasctl.py deploy demo nginxdemos/hello:latest` | new version: rolling update, one replica at a time |
+| `python3 router/paasctl.py deploy web https://github.com/<user>/<repo>.git#main --port 8000 --campus-port 47103` | clone the repo, build its Dockerfile, push it to `PAAS_REGISTRY`, deploy it |
 | `python3 router/paasctl.py wait demo` | until every replica runs the current image and env (for CI/CD) |
 | `python3 router/paasctl.py list` | apps, replicas running, URL |
 | `python3 router/paasctl.py status demo` | router and replicas: state, host, address, image |
@@ -90,12 +91,18 @@ another app has, `scale demo 9`, `env demo 1BAD=x`. The same `deploy` twice chan
 |---|---|
 | 47100 | saas |
 | 47101 | saas-staging |
+| 47103 | git-URL test |
 | 47104 | D3 test (a teammate's deploy) |
 
 ### Images
 
 Container hosts pull **without a login**, so an image must be public (Docker Hub, or a GHCR package set
 to public).
+
+A git-URL deploy pushes to `PAAS_REGISTRY` (default `ghcr.io/ch-tato`), so log in on the runner first:
+`docker login ghcr.io -u <github user>`, with a GitHub token (classic) that has `write:packages` as the password.
+The SaaS pipeline logs out of `ghcr.io` when it ends, so log in again after a pipeline run. A new package starts
+private: make it public after the first push (the CLI says so), then deploy again.
 
 ## Limits of this cluster
 

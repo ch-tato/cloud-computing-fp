@@ -17,9 +17,9 @@ WireGuard (hosts 2-5, two spokes each). On top of the cluster:
 |---|---|
 | Muhammad Quthbi Danish Abqori | Network and access; PaaS router and scaling |
 | Raynald Ramadhani Fachriansyah | TODO |
-| Ayesha Satrio | TODO |
-| mamahda | TODO |
-| rafifaheem | TODO |
+| Ayesha Nayla Satrio | TODO |
+| Gilbran Mahdavikia Raja | TODO |
+| Rafi Faheem Aziz | TODO |
 
 ## Repository layout
 

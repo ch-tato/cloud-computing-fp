@@ -376,9 +376,18 @@ customers used the app. The load test returned 22 % 502s while replicas joined, 
 fix before the demo. In drill (b) the URL was down for 52 s because the router sat on a laptop, which I had
 not planned against.
 
-*What I learned.* #todo[In your own words. Suggested points from the work: a router that can live on any laptop
-is a single point of failure even when replicas are spread; most of an outage was detection, not repair; the
-numbers from one real drill told us more than the design notes did.]
+*What I learned.* Spreading replicas is not the same as surviving a pulled laptop. I spread the replicas
+over four laptops and still lost the URL for 52 s, because the one router sat on one of them. The parts of an
+app that exist once need a place that never leaves, and for us that is the hub. The drill also showed me where
+the time goes. 34 of the 52 s were the controller deciding a host was gone, and only 18 s were spent fixing it.
+A bug can also hide until real users arrive. The short-link port bug passed every test I had and only showed
+up when two customers clicked their own links.
+
+Beyond my own part, building every layer on top of the one below through its API taught me how much a cloud
+is a chain of contracts. When the kit's `exec` refused a two-word command, I could not reach around it, so I
+changed my design instead. We filled much of the team log afterwards from the hub's
+`cluster.log` and our commits, and it still has gaps. Writing each line at the moment would have been cheaper. And working with five people on one
+repo made me use branches, pull requests and pipelines for real, not just because the assignment asked.
 
 == Raynald Ramadhani Fachriansyah: Metering and billing, Metering for PaaS and SaaS
 #todo[What you built (Part 1 and Part 2), what went wrong, what you learned. One page.]

@@ -278,28 +278,37 @@ for the 502s in the load test.
 // ---------------------------------------------------------------- 6
 = Contribution ledger
 
-The question is whether each laptop gave about as much as its owner's work took.
-#todo[Fill from the meter on the hub: `vdc_meter.py --report --since 2026-12-20`, `vm-hours` per VM; map each
-VM to its node with `hubctl vms` (node `hvN01`/`hvN02` = laptop N). For the "used" column, add the VM-hours of
-the VMs each owner's work needed.]
+The `vm-hours` metric was added to `provider/metrics.json` on 21 Dec at 14:23, so the meter has VM-hours from
+then until the report was read about 9 hours later. In that window every metered VM belonged to one tenant,
+`paas`: its five container hosts, 39.42 VM-hours in total. We mapped each host to a laptop with `hubctl vms`,
+the team log and the drills. Host names are reused (`ctr-paas-2` ran on laptop 2 until drill (b) took it away
+at 22:31, then came back on laptop 4), so the split is an estimate.
 
 #table(
   columns: (auto, auto, 1fr, auto, auto),
   align: (left, left, left, right, right),
-  table.header[*Host*][*Owner*][*What the owner's work needed*][*VM-hours hosted*][*VM-hours used*],
-  [1 (lab PC)], todo[owner], [hub, cloud API, portal, meter (not metered)], todo[n], todo[n],
-  [2], todo[owner], todo[work], todo[n], todo[n],
-  [3], todo[owner], todo[work], todo[n], todo[n],
-  [4], todo[owner], todo[work], todo[n], todo[n],
-  [5], todo[owner], todo[work], todo[n], todo[n],
+  table.header[*Host*][*PC*][*Metered VMs on it*][*VM-hours hosted*][*Share*],
+  [1 (lab PC)], [`pc-hub`], [`ctr-paas-1` (database, `saas-2`, later the router)], [9.08], [23 %],
+  [2], [`pc-1`], [`ctr-paas-2` until 22:31], [≈ 8.1], [21 %],
+  [3], [`pc-2`], [`ctr-paas-3`], [7.33], [19 %],
+  [4], [`pc-3`], [`ctr-paas-4`, `ctr-paas-2` after 22:31], [≈ 8.7], [22 %],
+  [5], [`pc-4`], [`ctr-paas-5`], [6.17], [16 %],
+  table.footer[*Total*][][][*39.42*][],
 )
 
-Some of the answer does not need the numbers. The lab PC carries the whole control plane, the edge and the
-WireGuard endpoint, and none of that is a VM-hour on any bill. It also ended up with the SaaS database and,
-after drill (b), the SaaS router, because those must not be on a laptop that can leave. So the meter
-undercounts host 1 by the most. Among laptops 2 to 5, `laptopspread` places each tenant's next guest on the
-laptop it uses least, which should keep the hosted hours close; the numbers above will show whether it did.
-#todo[One or two sentences: is it fair, and which laptop gave more than its owner used.]
+The hosting side is close to even. Laptops 2 to 5 each gave between 6.2 and 8.7 VM-hours, which is what
+`laptopspread` is for. Laptop 5 gave the least because `ctr-paas-5` is the last host the controller creates
+and the first it removes when load drops.
+
+The using side cannot be split per laptop owner, and that is the finding. All 39.42 VM-hours are the `paas`
+tenant, and the PaaS is shared work: the deploy CLI (Gilbran, Rafi), the router and scaling (Quthbi), the SaaS
+that runs on it (Ayesha) and the metering that reads it (Raynald). Measured by VM-hours, every owner used the
+same pool and nobody used a laptop of their own.
+
+So the sharing was fair between laptops 2 to 5 and unfair to the lab PC. Host 1 hosted the most metered hours
+and on top of them the hub VM, the cloud API, the portal, the container service and the meter, none of which
+appears as a VM-hour. The guests of Phases 1 to 5 (`tenant-a`, `tenant-b`, `tenant-c`) ran before the metric
+existed and are missing from this table too.
 
 A fairer scheme would meter the provider's own services as a tenant of their own, so the hub's load shows up
 on the ledger, and credit each laptop for its spoke-hours (time online and `Ready`) rather than only for the

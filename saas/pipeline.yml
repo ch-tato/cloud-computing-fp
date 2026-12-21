@@ -1,7 +1,8 @@
 # Application pipeline. Copy to .github/workflows/saas.yml (GitHub Actions).
 # Runs on the self-hosted runner on a campus PC outside the cluster.
-# Repo secrets: REGISTRY_USER, REGISTRY_TOKEN, DATABASE_URL_STAGING, DATABASE_URL_PROD,
-#               SECRET_KEY, METRICS_TOKEN, USAGE_TOKEN, VDC_USER, VDC_PASS (PaaS tenant login).
+# Repo secrets: DATABASE_URL_STAGING, DATABASE_URL_PROD, SECRET_KEY, METRICS_TOKEN,
+#               USAGE_TOKEN, VDC_USER, VDC_PASS (PaaS tenant login).
+# The image is pushed to GHCR with the workflow's own GITHUB_TOKEN.
 # Repo variables: STAGING_URL, PROD_URL, PAAS_CMD (e.g. python3 ../paas/router/paasctl.py),
 #                 STAGING_PORT, PROD_PORT (campus ports, e.g. 47101 / 47100),
 #                 PAAS_APPS (absolute path of the controller's apps.json), VDC_API, VDC_CONTAINERS.
@@ -37,9 +38,12 @@ jobs:
   build:
     needs: test
     runs-on: self-hosted
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v4
-      - run: echo "${{ secrets.REGISTRY_TOKEN }}" | docker login ghcr.io -u "${{ secrets.REGISTRY_USER }}" --password-stdin
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - run: docker build -t "$IMAGE:${{ github.sha }}" .
       - run: docker push "$IMAGE:${{ github.sha }}"
 

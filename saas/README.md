@@ -1,4 +1,4 @@
-# Linkwize: multi-tenant link shortener (SaaS, Part 2)
+# Linkwize: multi-tenant link shortener
 
 Linkwize is a link-shortening service for multiple customers. Each customer registers and receives a separate workspace, and the links of one customer are not visible to another.
 
@@ -15,17 +15,9 @@ Linkwize is a link-shortening service for multiple customers. Each customer regi
 ## Running locally
 ```
 pip install -r requirements.txt
-python app/app.py            # http://localhost:8000 , SQLite file by default
-python -m pytest -q
+python app/app.py          
 ```
 
-## Rehearsing the cluster setup locally (Docker)
-```
-./local-test.sh up 2     # Postgres + 2 replicas on ports 8080, 8081
-./local-test.sh status
-./local-test.sh down
-```
-Register on port 8080, then open port 8081. The session remains signed in and displays the same links, which demonstrates that the replicas share state. In the cluster, run Postgres as a single container within your tenant and supply its address as `DATABASE_URL` (`postgresql+psycopg2://user:pass@host:5432/db`).
 
 ## Configuration (environment variables)
 | Variable | Description |

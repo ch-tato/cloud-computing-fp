@@ -183,4 +183,13 @@ The metrics are in `provider/meter/metrics-part2.json` and in `provider/metrics.
 
 ### Three levels must add up
 
-The report has VM-hours (hosts, billed as VMs), container-hours (`container-hours`) and requests (`app-requests` at the router, `customer-requests` per customer). Customer requests are always lower than the router total: the landing, login and sign-up pages, `/health` and `/usage` belong to no customer, and nginx also counts the reads of its own status page. The controller reads it every 5 s (about 0.2 request/s per app, about 720 per hour, even with no traffic) and the meter reads it once per round. Subtract that known polling, and state the remaining gap in the report.
+The report has VM-hours (`vm-hours`, the container hosts among them; price 0 because VMs are billed by disk and by container vCPU), container-hours (`container-hours`) and requests (`app-requests` at the router, `customer-requests` per customer). Customer requests are always lower than the router total: the landing, login and sign-up pages, `/health` and `/usage` belong to no customer, and nginx also counts the reads of its own status page. The controller reads it every 5 s (about 0.2 request/s per app, about 720 per hour, even with no traffic) and the meter reads it once per round. Subtract that known polling, and state the remaining gap in the report.
+
+`meter/reconcile.py` checks the three levels in one run (container-hours per app against `app-hours`, containers per host, customer requests against the router total). Pass a `--since` later than the last `metrics.json` change, so that every metric covers the whole window:
+
+```
+cd ~/cloud-computing-fp/cloud2023/vdc-portal
+python3 vdc_meter.py -c ~/cloud-computing-fp/provider/metrics.json --password-file ~/.meter-pass --report \
+    --since <UTC time, e.g. 2026-12-21T14:30:00Z> --tenant paas \
+  | python3 ~/cloud-computing-fp/provider/meter/reconcile.py --app saas --app saas-staging --group saas-db=saas
+```

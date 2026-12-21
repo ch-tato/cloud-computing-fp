@@ -2,6 +2,18 @@
   "_note": "Metrics for Part 2 (PaaS + SaaS). NOT active: merge the three objects into the 'metrics' array of provider/metrics.json only after each command passes on the hub (runbook section 5), then restart the meter loop. The request metrics run usage_delta.py on pc-campus through ssh (user pc-campus, key-based; the hub user's key must be in pc-campus authorized_keys), because the campus ports cannot be reached from the hub itself. On pc-campus: ~/usage_delta.py, ~/.usage-token, ~/.router-token and the state in ~/.meter-state. app-requests stays disabled until ~/.router-token exists. Confirm the campus port of the saas app before merging (47100 today).",
   "metrics": [
     {
+      "name": "vm-hours",
+      "label": "VM hours",
+      "description": "each running VM, one per round: the VM level of the three-level report (hosts of containers included). Information only, the VMs are billed by disk and by container vCPU, so the price is 0.",
+      "source": "vm",
+      "value": "count",
+      "when": "running",
+      "kind": "gauge",
+      "per": "hour",
+      "unit": "VM-hour",
+      "price": 0
+    },
+    {
       "name": "container-hours",
       "label": "Container hours",
       "description": "each running container, 1 per container. Information for the three-level report; the container host is already billed as a VM, so the price is 0.",

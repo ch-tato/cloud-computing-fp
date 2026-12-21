@@ -68,6 +68,48 @@
       "per": "hour",
       "unit": "vCPU-hour",
       "price": 0.01
+    },
+    {
+      "name": "container-hours",
+      "label": "Container hours",
+      "description": "each running container, 1 per container. Information for the three-level report; the container host is already billed as a VM, so the price is 0.",
+      "source": "command",
+      "command": "VDC_CONTAINERS=http://127.0.0.1:8091 python3 /home/pc-hub/cloud-computing-fp/cloud2023/vdc-containers/examples/containers.py count",
+      "kind": "gauge",
+      "per": "hour",
+      "unit": "container-hour",
+      "price": 0
+    },
+    {
+      "name": "app-requests",
+      "label": "App requests (router)",
+      "description": "requests served by each app's router since the last round. Information for the three-level report (the same requests are billed per customer below), so the price is 0.",
+      "source": "command",
+      "command": "ssh -o BatchMode=yes -o ConnectTimeout=10 pc-campus@10.28.78.160 'LAB_PC=10.28.78.113 PAAS_TENANT=paas python3 ~/usage_delta.py router --app saas:47100'",
+      "kind": "amount",
+      "unit": "request",
+      "price": 0
+    },
+    {
+      "name": "customer-requests",
+      "label": "SaaS customer requests",
+      "description": "requests of each SaaS customer since the last round, from the app's /usage endpoint. This is the billed one.",
+      "source": "command",
+      "command": "ssh -o BatchMode=yes -o ConnectTimeout=10 pc-campus@10.28.78.160 'LAB_PC=10.28.78.113 PAAS_TENANT=paas python3 ~/usage_delta.py saas --app saas:47100'",
+      "kind": "amount",
+      "unit": "request",
+      "price": 1e-05
+    },
+    {
+      "name": "app-hours",
+      "label": "App hours",
+      "description": "container-hours of each PaaS app (replicas + router, and the database counted under saas). Information for the three-level report: the containers are already billed through their hosts, so the price is 0.",
+      "source": "command",
+      "command": "VDC_CONTAINERS=http://127.0.0.1:8091 python3 $HOME/app_hours.py --app saas --app saas-staging --group saas-db=saas",
+      "kind": "gauge",
+      "per": "hour",
+      "unit": "app-hour",
+      "price": 0
     }
   ]
 }

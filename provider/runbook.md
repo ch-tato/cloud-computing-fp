@@ -10,6 +10,7 @@ Record every cluster change in the [team log](team-log.md): date, who, command a
 2. [Remove a laptop (planned)](#2-remove-a-laptop-planned)
 3. [Onboard a tenant](#3-onboard-a-tenant)
 4. [Recover after a laptop is lost](#4-recover-after-a-laptop-is-lost)
+5. [Metering and billing](#5-metering-and-billing)
 
 ## 1. Add a laptop
 
@@ -133,3 +134,53 @@ Use this when a laptop is unplugged, powered off or has crashed. Its two spokes 
 7. Record in the team log the time from unplugging until the service answered again, and the commands used.
 
 If the dead laptop carried the only Postgres container, its data is gone. Keep the database on a spoke of the hub PC.
+
+## 5. Metering and billing
+
+The meter (`vdc_meter.py`), the portal and the container service run on the hub PC (`<hub>`) in tmux. Before sending any key to a window, list what runs in each pane with `tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index} #{pane_pid} #{pane_current_command}'`: a window can hold another service, and `Ctrl-C` in the wrong pane stops it. On 21/12 the session `vdc` window 0 held three panes: 0 = meter loop, 1 = container service, 2 = portal. A `Ctrl-C` sent to the wrong pane stopped the container service for about 15 minutes; the PaaS controller could not manage containers and the meter lost its container metrics for those rounds. The meter asks the cloud API every round and stores the usage; the portal shows it as the invoice and the usage report. Credentials live only in files in a home folder, mode 600: `~/.meter-pass` on the hub PC, and `~/.router-token` and `~/.usage-token` on pc-campus. They are never written in the repo, `metrics.json` or the report.
+
+### Start order after a reboot
+
+1. Container service (`vdc_containers.py`, with the `--max-hosts` and flavor options it ran with).
+2. Portal (`portal.py`, with `--addon containers=...` and `--meter-config provider/metrics.json`, otherwise the invoice has no "Additional metrics").
+3. Meter loop (`vdc_meter.py -c provider/metrics.json --password-file ~/.meter-pass`, user `meter`).
+
+Read the exact arguments of a running process with `pgrep -af <name>` before stopping it, and start it again with the same arguments. The request metrics reach pc-campus with `ssh pc-campus@<pc-campus address> ...`; the hub user needs a key that pc-campus accepts (`ssh-copy-id`). Test with `ssh -o BatchMode=yes pc-campus@<pc-campus address> 'echo ok'`: it must print ok without asking for a password.
+
+### Check that it is alive
+
+```
+ss -ltn | grep -E ':(8080|8091|36100) '        # portal, container service, cloud API
+pgrep -af 'vdc_containers|portal.py|vdc_meter'
+```
+
+The meter keeps its data in `state/meter.db`. A gap in the report means the meter was not running. Only a running meter meters.
+
+### Read a report
+
+The meter stamps rounds in UTC. `--since` takes a UTC date, so in Indonesia (UTC+7) the date is one day behind between 00:00 and 07:00 local time. A `--since` that is too late gives an empty report.
+
+```
+cd ~/cloud-computing-fp/cloud2023/vdc-portal
+VDC_METER_USER=meter python3 vdc_meter.py -c ~/cloud-computing-fp/provider/metrics.json \
+  --password-file ~/.meter-pass --report --since <UTC date> --tenant <tenant>
+```
+
+### Request metrics (PaaS and SaaS)
+
+The router and the SaaS `/usage` endpoint give running totals. `provider/meter/usage_delta.py` turns them into the amount since the last round and keeps the last total in `~/.meter-state/`. It runs on pc-campus (copy it to `~/usage_delta.py` there), because the campus ports are forwarded by the hub PC and cannot be reached from the hub PC itself. The meter calls it through ssh. Test it by hand on pc-campus, only with `--dry-run`:
+
+```
+LAB_PC=<hub campus address> PAAS_TENANT=paas python3 ~/usage_delta.py router --app <app>:<campus port> --dry-run
+LAB_PC=<hub campus address> PAAS_TENANT=paas python3 ~/usage_delta.py saas   --app <app>:<campus port> --dry-run
+```
+
+A real run, including the meter's `--check`, advances the state, so the requests of that moment are not reported again. Do not run `--check` during the demo. If an endpoint is down the app is skipped and the next round catches up. If a router is recreated its counter restarts at 0, and the script counts the new total.
+
+`provider/meter/app_hours.py` runs on the hub PC (copy it to `~/app_hours.py`) and counts the running containers of each PaaS app (`<app>-<number>` replicas and `<app>-router`; the database is counted under `saas` with `--group saas-db=saas`). Failed or still-creating containers are not counted.
+
+The metrics are in `provider/meter/metrics-part2.json` and in `provider/metrics.json`. Tests: `cd provider/meter && python3 -m unittest -v`.
+
+### Three levels must add up
+
+The report has VM-hours (hosts, billed as VMs), container-hours (`container-hours`) and requests (`app-requests` at the router, `customer-requests` per customer). Customer requests are always lower than the router total: the landing, login and sign-up pages, `/health` and `/usage` belong to no customer, and nginx also counts the reads of its own status page. The controller reads it every 5 s (about 0.2 request/s per app, about 720 per hour, even with no traffic) and the meter reads it once per round. Subtract that known polling, and state the remaining gap in the report.

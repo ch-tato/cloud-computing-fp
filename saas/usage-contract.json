@@ -1,0 +1,47 @@
+{
+  "_purpose": "Kontrak endpoint pemakaian per pelanggan SaaS (S2). Dipakai Raynald (Role 4, metering) untuk menagih pemakaian tiap pelanggan dan untuk laporan tiga tingkat D4: VM-hours, container-hours, request per app. Ditulis Mba Yesha di aplikasi SaaS, dibaca oleh skrip meter.",
+  "owner_endpoint": "Mba Yesha (aplikasi SaaS)",
+  "owner_consumer": "Raynald (meter dan laporan)",
+  "endpoint": {
+    "method": "GET",
+    "path": "/usage",
+    "auth": {
+      "header": "X-Usage-Token",
+      "missing_or_wrong": 401,
+      "note": "Nilai token dikirim lewat DM, jangan ditulis di repo, grup, atau laporan."
+    }
+  },
+  "response_example": {
+    "app": "<nama-app>",
+    "customers": [
+      { "id": "pelanggan-a", "requests": 1234 },
+      { "id": "pelanggan-b", "requests": 567 }
+    ]
+  },
+  "fields": {
+    "app": "Nama app persis seperti di apps.json PaaS. Dipakai untuk mencocokkan dengan container <app>-router dan <app>-<k>.",
+    "customers[].id": "Identitas pelanggan. Harus tetap dan sama dengan nama pelanggan di aplikasi, karena menjadi kolom 'VM' pada baris keluaran meter dan baris di laporan.",
+    "customers[].requests": "WAJIB. Jumlah request kumulatif per pelanggan sejak aplikasi dipakai. Hanya naik, tidak pernah dikurangi. Meter menghitung selisih tiap ronde (kind amount).",
+    "customers[].* (opsional)": "Field lain seperti active_users atau storage_bytes boleh ditambahkan. Hanya requests yang dipakai metering sekarang."
+  },
+  "rules": [
+    "Counter requests disimpan di data bersama (database), bukan di memori satu replika. Aplikasi jalan di banyak replika; replika mana pun yang menjawab /usage harus memberi total yang sama, dan angka tidak boleh hilang saat container dibuat ulang atau laptop dicabut.",
+    "Jangan hitung request ke /usage dan health check, supaya total tidak bengkak. Kabari Raynald kalau ada path lain yang dikecualikan.",
+    "Hitung request pelanggan dengan cara yang sama dengan yang dilihat router (satu request masuk = satu hitungan).",
+    "Respons harus JSON valid dan cepat (di bawah 4 detik); meter membaca sekali per ronde."
+  ],
+  "how_metering_uses_it": {
+    "step_1": "Skrip Raynald memanggil /usage dengan token, lalu mengubah tiap pelanggan menjadi satu baris 'TENANT VM VALUE' untuk sumber metrik command di vdc_meter.py.",
+    "step_2": "Metrik berjenis kind=amount: nilai yang dibilling adalah selisih requests sejak ronde sebelumnya. Jika counter turun (reset), skrip memakai nilai baru sebagai selisih.",
+    "step_3": "Hasilnya muncul di laporan meter dan invoice sebagai pemakaian per pelanggan."
+  },
+  "reconciliation": {
+    "goal": "Laporan akhir harus cocok di tiga tingkat: VM-hours, container-hours, request.",
+    "check": "Jumlah requests semua pelanggan harus mendekati total request router untuk app yang sama (/__router/status, angka ke-3 baris ke-3). Selisih kecil yang wajar (health check, request tanpa pelanggan) dijelaskan di laporan."
+  },
+  "needed_back_from_yesha": [
+    "Nama app persis seperti di apps.json PaaS",
+    "Alamat /usage setelah aplikasi bisa diakses (tulis <lab-pc>:<campus port> di laporan, bukan IP asli)"
+  ],
+  "no_real_ips_or_secrets": true
+}

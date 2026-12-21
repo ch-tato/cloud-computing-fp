@@ -32,10 +32,10 @@
   align: left,
   table.header[*Name*][*NRP*][*Part 1 role / Part 2 work*],
   [Muhammad Quthbi Danish Abqori], [5025241036], [Network and access / PaaS router and scaling],
-  [Raynald Ramadhani Fachriansyah], [5025240120], todo[role],
-  [Ayesha Nayla Satrio], [5025231195], todo[role],
-  [Gilbran Mahdavikia Raja], [5025241134], todo[role],
-  [Rafi Faheem Aziz], [5025231116], todo[role],
+  [Raynald Ramadhani Fachriansyah], [5025240120], [Metering and billing / Metering for PaaS and SaaS],
+  [Ayesha Nayla Satrio], [5025231195], [Capacity and placement / SaaS application],
+  [Gilbran Mahdavikia Raja], [5025241134], [Service catalog / PaaS deploy API and CLI],
+  [Rafi Faheem Aziz], [5025231116], [DC operations / PaaS deploy API and CLI],
 ))
 
 #v(0.3em)
@@ -367,21 +367,21 @@ not planned against.
 is a single point of failure even when replicas are spread; most of an outage was detection, not repair; the
 numbers from one real drill told us more than the design notes did.]
 
-== Raynald Ramadhani Fachriansyah: #todo[role]
+== Raynald Ramadhani Fachriansyah: Metering and billing, Metering for PaaS and SaaS
 #todo[What you built (Part 1 and Part 2), what went wrong, what you learned. One page.]
 // Material from the team log and git: new provider/metrics.json with vm-hours, container-hours, app-hours,
 // app-requests, customer-requests (21 Dec 14:23); meter loop restarted with it; PaaS IaC, docs and tests
 // committed from pc-campus.
 
-== Ayesha Nayla Satrio: #todo[role]
+== Ayesha Nayla Satrio: Capacity and placement, SaaS application
 #todo[What you built, what went wrong, what you learned. One page.]
 
-== Gilbran Mahdavikia Raja: #todo[role]
+== Gilbran Mahdavikia Raja: Service catalog, PaaS deploy API and CLI
 #todo[What you built, what went wrong, what you learned. One page.]
 // Material: up.sh from an empty tenant, second run changed=0 (21 Dec 07:54); controller as a systemd user
 // unit (12:54); D3 test with a teammate's deploy; git URL deploy; renamed and completed phase 1-5 evidence.
 
-== Rafi Faheem Aziz: #todo[role]
+== Rafi Faheem Aziz: DC operations, PaaS deploy API and CLI
 #todo[What you built, what went wrong, what you learned. One page.]
 // Material: self-hosted runner on pc-campus; a commit that broke test_health and stopped the saas pipeline,
 // then the fix reaching production (21 Dec 13:46, 13:50); infra pipeline plan/apply/second run; demo rehearsal.

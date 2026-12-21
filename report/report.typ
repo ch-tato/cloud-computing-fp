@@ -1,0 +1,406 @@
+// Final Project report. Build from the repo root:
+//   typst compile --root . report/report.typ report.pdf
+// Rule 6: no real campus addresses anywhere in this file.
+
+#set document(title: "Building a Cloud Provider on vdc-cluster", author: "Kelompok [nomor]")
+#set page(paper: "a4", margin: (x: 2.2cm, y: 2.2cm), numbering: "1")
+#set text(font: "Libertinus Serif", size: 10.5pt, lang: "en")
+#set par(justify: true, leading: 0.62em)
+#set heading(numbering: "1.")
+#show heading.where(level: 1): it => { v(0.6em); it; v(0.25em) }
+#show raw: set text(font: "DejaVu Sans Mono", size: 1.08em)
+#show table: set text(size: 9pt)
+#show table: set par(justify: false)
+#set table(stroke: 0.4pt + luma(170), inset: 5pt)
+#show figure.caption: set text(size: 9pt)
+
+#let todo(body) = text(fill: rgb("#b00020"))[\[#body\]]
+#let ev(name) = raw(name)
+
+// ---------------------------------------------------------------- title
+#align(center)[
+  #text(size: 17pt, weight: "bold")[Building a Cloud Provider on vdc-cluster]
+  #v(0.2em)
+  #text(size: 11pt)[Cloud Computing Final Project, Kelompok #todo[nomor]]
+  #v(0.2em)
+  #text(size: 9.5pt)[Repository: `github.com/ch-tato/cloud-computing-fp` #h(1em) Demo: Batch 2, 22 December 2026]
+]
+
+#v(0.4em)
+#align(center, table(
+  columns: (auto, auto, auto),
+  align: left,
+  table.header[*Name*][*NRP*][*Part 1 role / Part 2 work*],
+  [Muhammad Quthbi Danish Abqori], todo[NRP], [Network and access / PaaS router and scaling],
+  [Raynald Ramadhani Fachriansyah], todo[NRP], todo[role],
+  [Ayesha Satrio], todo[NRP], todo[role],
+  [mamahda #todo[full name]], todo[NRP], todo[role],
+  [rafifaheem #todo[full name]], todo[NRP], todo[role],
+))
+
+#v(0.3em)
+Campus addresses are written as `<hub>` (the lab PC) and `<campus-pc>` (the PC outside the cluster that runs
+our CI runner and the PaaS controller). Evidence files are named `pN-MM-...` and live under `evidence/phase-N/`
+in the repository. All times are UTC unless marked WIB.
+
+// ---------------------------------------------------------------- 1
+= Architecture
+
+The lab PC is host 1 and carries the hub. Four laptops joined as hosts 2 to 5, two spokes each. They do not
+share a switch with the lab PC: every laptop reaches it over WireGuard through the campus network
+(`UPLINK_NIC` empty, `WG_ENDPOINT=<hub>`), and the 1600-byte underlay runs inside that tunnel. Figure 1 shows
+what ran where on demo morning, after the laptop-pull drills had moved the SaaS router onto the hub.
+
+#let cell(body, fill: white) = box(width: 100%, inset: 4pt, radius: 2pt, fill: fill, stroke: 0.4pt + luma(150), {
+  set par(justify: false)
+  set text(size: 7.6pt)
+  body
+})
+#let L(body) = align(horizon, text(size: 8pt, weight: "bold", body))
+#let c-saas = rgb("#fde7e9")
+#let c-paas = rgb("#e6f0fb")
+#let c-iaas = rgb("#e8f5e9")
+#let c-clu  = rgb("#f3f0e6")
+
+#figure(
+  grid(
+    columns: (1.1cm, 1fr, 1.4fr, 1fr, 1fr, 1fr, 1fr),
+    gutter: 3pt,
+    [], align(center, text(size: 8pt, weight: "bold")[`<campus-pc>`\ not in cluster]),
+    align(center, text(size: 8pt, weight: "bold")[`<hub>` lab PC\ host 1, never pulled]),
+    align(center, text(size: 8pt, weight: "bold")[laptop 2\ hv201, hv202]),
+    align(center, text(size: 8pt, weight: "bold")[laptop 3\ hv301, hv302]),
+    align(center, text(size: 8pt, weight: "bold")[laptop 4\ hv401, hv402]),
+    align(center, text(size: 8pt, weight: "bold")[laptop 5\ hv501, hv502]),
+
+    L[SaaS], cell(fill: c-saas)[browsers of the two customers; `hey` load test],
+    cell(fill: c-saas)[`saas-db` (Postgres), `saas-router`, `saas-2` on `ctr-paas-1`; campus port 47100 forwarded here],
+    cell(fill: c-saas)[replicas when scaled out], cell(fill: c-saas)[`saas-1` on `ctr-paas-3`],
+    cell(fill: c-saas)[replicas when scaled out], cell(fill: c-saas)[replicas when scaled out],
+
+    L[PaaS], cell(fill: c-paas)[`paasctl.py`, `apps.json`, controller (systemd user unit), config server :18080, GitHub runner],
+    cell(fill: c-paas)[container host `ctr-paas-1` (on the hub VM)],
+    cell(fill: c-paas)[`ctr-paas-N`], cell(fill: c-paas)[`ctr-paas-N`], cell(fill: c-paas)[`ctr-paas-N`], cell(fill: c-paas)[`ctr-paas-N`],
+
+    L[IaaS/ CaaS], cell(fill: c-iaas)[portal and `/docs` in a browser],
+    cell(fill: c-iaas)[cloud API :36100, portal :8080, container service :8091, meter loop, scheduler `laptopspread`],
+    cell(fill: c-iaas)[tenant VMs, container hosts], cell(fill: c-iaas)[tenant VMs, container hosts],
+    cell(fill: c-iaas)[tenant VMs, container hosts], cell(fill: c-iaas)[tenant VMs, container hosts],
+
+    L[Cluster], cell(fill: c-clu)[-],
+    cell(fill: c-clu)[hub VM (DHCP, DNS, NAT, Geneve), edge port forwards, WireGuard endpoint UDP 45820],
+    cell(fill: c-clu)[2 spokes, 1977 MB each], cell(fill: c-clu)[2 spokes], cell(fill: c-clu)[2 spokes], cell(fill: c-clu)[2 spokes],
+  ),
+  kind: image,
+  caption: [The four layers on the five machines, 22 December. Replica placement changes with load; the hub column does not.],
+)
+
+Each layer talks only to the one below it, through an API:
+
++ A customer of the provider uses the portal or the cloud API (`/docs`) on `<hub>`. The container service is an
+  add-on of the same API (`/addon/containers`); it asks the cloud API for `medium` VMs and runs Docker in them.
++ The PaaS is an ordinary tenant (`paas`, user `alice`). Its controller on `<campus-pc>` reads `apps.json` every
+  5 s and calls only the cloud API (campus ports) and the container service API. It never runs `docker` or
+  `hubctl` on a host (Rule 2). The nginx routers fetch their config from the controller on port 18080.
++ The SaaS is deployed by its GitHub pipeline, which runs `saas/deploy.sh` on the campus runner, which calls
+  `paasctl.py`. Nothing in the SaaS knows about the cluster.
++ The meter on the hub reads the cloud API for VM-hours and container-hours, and reaches the router counters
+  and the SaaS `/usage` endpoint through ssh to `<campus-pc>`, because the hub cannot reach its own campus port
+  forwards.
+
+// ---------------------------------------------------------------- 2
+= The five characteristics across the layers
+
+#table(
+  columns: (1.6cm, 1fr, 1fr, 1fr),
+  align: left,
+  table.header[][*IaaS / CaaS provider*][*PaaS*][*SaaS*],
+  [*On-demand self-service*],
+  [A new customer (`tenant-c`) logged in, started a container, read the bill, all from the customer account
+   with no provider help (#ev("p5-01")..#ev("p5-08"), acceptance test #ev("p5-09")).],
+  [A teammate who did not write the CLI deployed, opened and deleted an app with `paasctl.py`
+   (#ev("p6-18")..#ev("p6-20")); a git URL deploy builds and pushes the image (#ev("p6-22")).],
+  [Customers sign up on the landing page and get their own workspace at once (#ev("p7-01"), #ev("p7-10")).],
+
+  [*Broad network access*],
+  [`/docs`, portal and guest SSH from a campus PC, limited to the campus range by `EDGE_ALLOW`
+   (#ev("p2-01")..#ev("p2-06")).],
+  [One campus URL per app, `http://<hub>:<port>/`, which survives the router being recreated (#ev("p6-08"), #ev("p6-19")).],
+  [Two customers used it from two browsers at the same time (#ev("p7-13")).],
+
+  [*Resource pooling*],
+  [8 spokes on 4 laptops plus the hub form one pool (#ev("p1-01")); `laptopspread` puts a tenant's next guest on
+   the laptop it uses least (#ev("p4-10"), #ev("p4-11")).],
+  [Replicas of one app sit on different container hosts and the router balances between them (#ev("p6-07")).],
+  [All customers share the same replicas and database; rows are separated by `tenant_id` from the signed
+   session (#ev("p7-15"), test `test_tenants_are_isolated`).],
+
+  [*Rapid elasticity*],
+  [Container hosts are created when replicas need room and deleted after 120 s empty: 3 → 5 → 3 in the load
+   test (#ev("p7-16"), `provider/scale-down.md`, #ev("p4-12")).],
+  [Autoscale on requests/s at the router: 1 → 4 → 1 replicas (#ev("p7-16"), `loadtest/scaler.csv`).],
+  [The app is stateless, so the PaaS can add replicas without the SaaS changing (#ev("p7-16")).],
+
+  [*Measured service*],
+  [VM-hours, container vCPU-hours, disk, internet and tunnel hours, priced on an invoice
+   (#ev("p4-06")..#ev("p4-09"), #ev("p5-05"), #ev("p5-06")).],
+  [`app-hours` and `app-requests` per app, counted at the router (#ev("p7-03")).],
+  [`customer-requests` per customer from `/usage` (#ev("p7-02"), #ev("p7-12"), #ev("p7-14")).],
+)
+
+The three metering levels do not add up exactly, and they should not. In #ev("p7-12") the router counted 3864
+requests for `saas` while the two customers made 21 and 11. The difference is traffic that belongs to no customer:
+the landing and login pages, `/health`, `/usage`, and above all the controller reading the router's status page
+every 5 s, which alone is about 720 requests an hour. `provider/meter/reconcile.py` subtracts that known polling
+and reports what is left.
+
+// ---------------------------------------------------------------- 3
+= Service catalog and pricing
+
+#table(
+  columns: (auto, auto, auto, auto, auto, auto),
+  align: (left, center, center, center, right, right),
+  table.header[*Type*][*vCPU*][*Memory*][*Disk*][*Per hour*][*Per month (730 h)*],
+  [`tiny`], [1], [256 MB], [2 GB], [\$0.005], [\$3.65],
+  [`small`], [1], [512 MB], [4 GB], [\$0.01], [\$7.30],
+  [`medium`], [2], [1024 MB], [8 GB], [\$0.02], [\$14.60],
+)
+
+On top of that: container vCPU \$0.01 per vCPU-hour, disk \$0.10 per GB-month for as long as the VM exists,
+tenant internet \$0.002 per hour, a public tunnel \$0.01 per hour. Campus ports, SSH and the web console are free.
+One default container running a full month costs \$20.51: the `medium` host \$14.60, its disk \$0.80,
+container vCPU \$3.65 and internet \$1.46 (`provider/catalog.md`, #ev("p4-01")).
+
+The price follows memory, because memory is what runs out. A spoke has 1977 MB and keeps about 512 MB for
+itself, so one `medium` VM is half of what a spoke can give, and `tiny` to `medium` doubles the price as it
+doubles the memory. An empty spoke shows 1465 MB free in `hubctl nodes`, so it fits one `medium` and a little
+more; we never had an order refused for lack of vCPU. `medium` is also the largest type we sell: anything
+bigger would not fit next to the spoke's own reserve.
+
+We charge for an empty container host on purpose. It still holds 1024 MB on a spoke that nobody else can use.
+The acceptance test showed the problem from the customer side: a failed host stayed and was billed until the
+customer deleted it by hand (team log, 20 Dec 18:39). The scale-down procedure and the controller's
+`REAP_EMPTY_AFTER=120` exist because of that bill.
+
+Quotas: a standard tenant gets 4 VMs, 4 vCPU, 2048 MB and 5 campus ports, enough for two container hosts. The
+`paas` tenant gets 8 VMs, 16 vCPU, 8192 MB and 10 ports, because the PaaS needs up to five hosts. We do not
+sell floating IPs (the cluster has no pool for them), backups or VM failover, and the catalog says so.
+
+// ---------------------------------------------------------------- 4
+= Elasticity
+
+*Rule.* The controller reads the request counter of each app's router every 5 s and smooths the rate
+(EWMA, weight 0.5). The target is one replica per 20 req/s, between the app's minimum and maximum
+(`paasctl.py autoscale saas 1 4 20` for the test). It scales up as soon as the target is higher, at most once
+every 30 s. It scales down one replica at a time, only after the load has been lower for 90 s, and at most once
+every 60 s. A replica asks for 400 MB, so each one needs its own container host; a host that stays empty for
+120 s is deleted, keeping at least one.
+
+*Test.* `paas/tools/loadtest.sh` ran from `<campus-pc>` against `http://<hub>:47100/` on 21 Dec at 20:36:
+60 s idle, 60 s at about 10 req/s, 180 s at about 100 req/s (`hey -c 20 -q 5`), then 300 s of nothing. The
+controller's `scaler.csv` is in `evidence/phase-7/loadtest/` with the `hey` output.
+
+#figure(
+  image("/evidence/phase-7/p7-16-elasticity-graph.png", width: 88%),
+  caption: [Requests/s at the router, replicas, and container hosts of `saas` during the load test (#ev("p7-16")).],
+)
+
+What happened, from `scaler.csv` (seconds from the start of the run):
+
+- *160 s:* the heavy phase starts; the smoothed rate is 46 req/s and the controller wants 3 replicas. A fourth
+  container host is created at 165 s, a fifth at 205 s.
+- *190 s:* desired goes to 4, the maximum, while only 2 replicas answer yet. The third answers at 215 s, the
+  fourth at 259 s. From the first decision to four live replicas took about 100 s; most of it is a new host
+  booting and installing Docker.
+- *about 340 s:* the load stops. The first replica goes at 430 s, then 520 s and 610 s, 90 s apart.
+- *560 s and 650 s:* the two hosts left empty are deleted, back to 3.
+
+The heavy phase averaged 93.6 req/s. 13147 responses were 200 and 3708 were 502, 22 % of the total. The light
+phase had 600 of 600 at 200. The 502s fall in the minutes when replicas were joining; the dips of the
+measured rate to 0 around minute 4 in Figure 2 are the same window. Our reading, which we have not proven, is
+that the router started sending traffic to a replica that was listed but not yet listening, and that nginx
+reloads under load dropped some connections. The fix we would make first is a health check before a replica
+enters the upstream list, plus `proxy_next_upstream error timeout http_502` so a failed request is retried on
+another replica.
+
+*What limited us.*
+The container service allows 5 hosts per tenant (`--max-hosts 5`, raised from the default 2, #ev("p4-12")).
+A `medium` host has 768 MB for containers, so at 400 MB per replica that is one replica per host. The five
+hosts are shared by `saas`, `saas-staging`, both routers and the database, which is why the CLI caps an app at
+4 replicas. At 100 req/s our rule wanted 5, so the cap was reached. Packing two replicas per host (`--mem 300`) would double that, at the cost of losing
+two replicas when one laptop goes.
+The second limit is time: a new host takes about a minute before it can run anything.
+The third is the hub. Every request enters through the hub's port forward and crosses the WireGuard tunnel
+to a laptop and back. We did not saturate it at 100 req/s, but it is a single path for all traffic.
+
+// ---------------------------------------------------------------- 5
+= The laptop pull
+
+We rehearsed it twice on 21 Dec (WIB morning of the 22nd), with the SaaS on two replicas and autoscale off so
+the result is easy to read. A loop on `<campus-pc>` requested `http://<hub>:47100/health` once a second with a
+2 s timeout and logged the status code. At the start, `saas-router` was on laptop 2, `saas-1` on laptop 4,
+`saas-2` and `saas-db` on the hub.
+
+*Drill (a): the laptop with a replica (laptop 4), 22:17.* We first cut the wrong laptop twice by mistake
+(laptop 5, which carried nothing of `saas`); the log shows no effect. Then laptop 4.
+
+- *What broke:* `saas-1` and its host `ctr-paas-4`. The URL kept answering because `saas-2` was alive.
+- *How we noticed:* the health log, then `hubctl nodes` showing hv401 and hv402 `NotReady`.
+- *Recovery, all by the controller:* at 22:17:58 it logged `LOST HOST ctr-paas-4` (no answer for 30 s),
+  deleted the dead containers and the host, and at 22:18:15 created `saas-1` again on `ctr-paas-3` (laptop 3).
+- *How long:* no full outage. From 22:17:13 to 22:17:25 every other check failed, because round robin still
+  sent half the requests to the dead replica until nginx marked it down. Two more checks failed at 22:18:15
+  and 22:18:18 while the new replica was added. 6 of 1540 checks failed in total (#ev("p8-01")..#ev("p8-03")).
+
+*Drill (b): the laptop with the router (laptop 2), 22:30.* This is the worst case for us, because the router
+is the only way in.
+
+- *What broke:* `saas-router`, and for the staging app both `saas-staging-router` and `saas-staging-2`.
+- *How we noticed:* every check failed from 22:30:35.
+- *Recovery, again by the controller:* `LOST HOST ctr-paas-2` at 22:31:09, a new router created at 22:31:19
+  on `ctr-paas-1` (the hub), the URL answering at 22:31:27. The campus port is pinned in `apps.json`, so the
+  URL did not change. Staging came back at 22:31:32. Its first attempt failed (`creating ctr-paas-4 on hv401
+  failed`), because laptop 4 from drill (a) was still rejoining; the controller deleted the failed host and
+  tried elsewhere.
+- *How long:* 52 s with no answer, no command typed (#ev("p8-04")). 34 s of it was detection, 18 s repair.
+  For the first 40 s requests timed out; for the last 10 s they were refused at once, which is the new router
+  starting.
+
+*What we would change.*
+First, pin the router to the hub's container host. After drill (b) it is there by chance; it should be there
+by rule, and then a pulled laptop can only ever cost a replica, as in drill (a).
+Second, shorten detection. 34 of the 52 s were spent deciding that a host was gone (`DEAD_AFTER=30` plus the
+hub's own polls); the controller could treat a router that stops answering its status page as lost sooner
+than a replica.
+Third, stop the half-failed window in drill (a) with `max_fails=1` and `proxy_next_upstream`, the same fix as
+for the 502s in the load test.
+
+// ---------------------------------------------------------------- 6
+= Contribution ledger
+
+The question is whether each laptop gave about as much as its owner's work took.
+#todo[Fill from the meter on the hub: `vdc_meter.py --report --since 2026-12-20`, `vm-hours` per VM; map each
+VM to its node with `hubctl vms` (node `hvN01`/`hvN02` = laptop N). For the "used" column, add the VM-hours of
+the VMs each owner's work needed.]
+
+#table(
+  columns: (auto, auto, 1fr, auto, auto),
+  align: (left, left, left, right, right),
+  table.header[*Host*][*Owner*][*What the owner's work needed*][*VM-hours hosted*][*VM-hours used*],
+  [1 (lab PC)], todo[owner], [hub, cloud API, portal, meter (not metered)], todo[n], todo[n],
+  [2], todo[owner], todo[work], todo[n], todo[n],
+  [3], todo[owner], todo[work], todo[n], todo[n],
+  [4], todo[owner], todo[work], todo[n], todo[n],
+  [5], todo[owner], todo[work], todo[n], todo[n],
+)
+
+Some of the answer does not need the numbers. The lab PC carries the whole control plane, the edge and the
+WireGuard endpoint, and none of that is a VM-hour on any bill. It also ended up with the SaaS database and,
+after drill (b), the SaaS router, because those must not be on a laptop that can leave. So the meter
+undercounts host 1 by the most. Among laptops 2 to 5, `laptopspread` places each tenant's next guest on the
+laptop it uses least, which should keep the hosted hours close; the numbers above will show whether it did.
+#todo[One or two sentences: is it fair, and which laptop gave more than its owner used.]
+
+A fairer scheme would meter the provider's own services as a tenant of their own, so the hub's load shows up
+on the ledger, and credit each laptop for its spoke-hours (time online and `Ready`) rather than only for the
+guests that happened to land on it.
+
+// ---------------------------------------------------------------- 7
+= Trust model
+
+Joining a laptop needs `vdc-host-bundle.tar`, and that file holds the cluster's join token and the lab SSH key.
+Every one of us had it. With it, anyone of us could join another machine to the cluster or log in to the hub VM
+and the spokes as the lab user. Root on a laptop also owns that laptop's spokes and the bridge they sit on. The
+Geneve overlay is not encrypted, so the owner of laptop 3 can capture the tenant traffic of every guest on
+hv301 and hv302, including the SaaS database connection when a replica runs there. WireGuard only protects
+the trip between PCs, and it ends on the laptop.
+
+In our cluster that is acceptable because the five of us are the provider. A real provider does not let the
+people who own the hardware be tenants on it with root, and does not hand one long-lived secret to every
+machine. It would give each host its own credential that can be revoked when the host leaves, encrypt tenant
+traffic on the underlay, keep hypervisor access to a small group with logging, and give the CI runner
+short-lived tokens instead of the files in `~/paas.env` and `~/.meter-pass`. For us, the cheap step is the last
+one plus rotating the bundle after the course.
+
+// ---------------------------------------------------------------- 8
+= Single points of failure
+
+The task names three: the hub, the hub host, and the switch. We have no switch; its role is played by the
+campus network and the WireGuard endpoint on the lab PC, and losing either cuts every laptop off. The hub VM
+and the hub host fail together in practice, since the hub VM runs on the lab PC. Two more appeared during the
+project: `<campus-pc>`, which runs the controller and the runner, and the single `saas-db` container with no
+replica and no backup.
+
+We would fix the hub host first, because it is all of them at once: control plane, edge, tunnel endpoint,
+database and now the router. The kit does not support a second hub, so the realistic first step is recovery
+rather than redundancy: a scheduled `pg_dump` of `saas-db` and a copy of the cloud API state to `<campus-pc>`,
+plus the rebuild steps written down and timed. The 15 minutes in which a stray `Ctrl-C` stopped the container
+service on 21 Dec (runbook, section 5) showed how much depends on one tmux session on that PC.
+
+// ---------------------------------------------------------------- 9
+= Individual sections
+
+== Muhammad Quthbi Danish Abqori: network and access, PaaS router and scaling
+
+*Part 1.* My role was broad network access: everything a campus PC uses to reach the cloud. Before the build I
+set `EDGE_ALLOW` to the campus `/18`, so the edge ports answer only campus addresses, and
+`GUEST_SSH_PASSWORD=no`, so guest SSH works with keys only. The evidence for D1 (`/docs`, the portal and SSH to a
+guest from `<campus-pc>`, #ev("p2-01")..#ev("p2-06")) and the host-ID and address plan in `provider/network.md`
+are mine. The laptops joined over WireGuard instead of a switch; I wrote down how that is configured
+(`UPLINK_NIC` empty, `WG_ENDPOINT=<hub>`) so the next person can add a laptop without guessing.
+
+*Part 2.* I wrote the controller and the router: `controller.py`, `vdcpaas.py` and the starter CLI that the
+deploy owners built on. The controller reconciles `apps.json` with the container service every 5 s, recreates
+replicas from lost hosts, keeps one campus port per app and autoscales on the router's request rate. The
+first design pushed nginx config into the router with the container service's `exec`. That failed: the kit's
+`vdc-host exec` accepts one-word commands only. So the routers now pull their config from the controller every
+2 s and reload only when it changes.
+
+*What went wrong.* Short links lost their port: a link made on `<hub>:47100` redirected to `<hub>/name`.
+nginx's `$host` drops the port, and `$http_host` keeps it; one word in `vdcpaas.py`, found only when two real
+customers used the app. The load test returned 22 % 502s while replicas joined, which I explain but did not
+fix before the demo. In drill (b) the URL was down for 52 s because the router sat on a laptop, which I had
+not planned against.
+
+*What I learned.* #todo[In your own words. Suggested points from the work: a router that can live on any laptop
+is a single point of failure even when replicas are spread; most of an outage was detection, not repair; the
+numbers from one real drill told us more than the design notes did.]
+
+== Raynald Ramadhani Fachriansyah: #todo[role]
+#todo[What you built (Part 1 and Part 2), what went wrong, what you learned. One page.]
+// Material from the team log and git: new provider/metrics.json with vm-hours, container-hours, app-hours,
+// app-requests, customer-requests (21 Dec 14:23); meter loop restarted with it; PaaS IaC, docs and tests
+// committed from pc-campus.
+
+== Ayesha Satrio: #todo[role]
+#todo[What you built, what went wrong, what you learned. One page.]
+
+== mamahda: #todo[role]
+#todo[What you built, what went wrong, what you learned. One page.]
+// Material: up.sh from an empty tenant, second run changed=0 (21 Dec 07:54); controller as a systemd user
+// unit (12:54); D3 test with a teammate's deploy; git URL deploy; renamed and completed phase 1-5 evidence.
+
+== rafifaheem: #todo[role]
+#todo[What you built, what went wrong, what you learned. One page.]
+// Material: self-hosted runner on pc-campus; a commit that broke test_health and stopped the saas pipeline,
+// then the fix reaching production (21 Dec 13:46, 13:50); infra pipeline plan/apply/second run; demo rehearsal.
+
+// ---------------------------------------------------------------- appendix
+#pagebreak()
+#set heading(numbering: none)
+= Appendix: team log
+
+Copied from `provider/team-log.md` when this PDF was built. Times are UTC.
+
+#{
+  let rows = read("/provider/team-log.md").split("\n")
+    .filter(l => l.starts-with("| 20"))
+    .map(l => l.trim("|").split(" | ").map(c => c.trim().replace("`", "")))
+  set text(size: 7.4pt)
+  table(
+    columns: (1.9cm, 1.9cm, 1.7cm, 1fr, 1fr),
+    inset: 3pt,
+    table.header[*Date*][*Who*][*Host*][*Command / action*][*Why*],
+    ..rows.filter(r => r.len() == 5).flatten().map(c => text(c)),
+  )
+}

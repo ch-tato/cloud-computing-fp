@@ -1,2 +1,6 @@
 paas-router.zip
 provider/state/
+# PaaS state on the runner (made by the CLI, the controller and vdc.py), not source
+paas/apps.json
+paas/scaler.csv
+paas/.vdc-state.json

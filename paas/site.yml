@@ -1,15 +1,19 @@
 # The PaaS on the runner (pc-campus), declarative: run it as often as you like, the second run
 # reports changed=0. up.sh runs it after vdc.py; by hand:
-#   set -a; . ~/paas.env; set +a; ~/paas-venv/bin/ansible-playbook -K paas/site.yml
+#   set -a; . ~/paas.env; set +a; ~/paas-venv/bin/ansible-playbook paas/site.yml
 - name: PaaS on the runner
   hosts: localhost
   connection: local
   vars_files: [apps.yml]
   vars:
     paas_user: "{{ lookup('env', 'USER') }}"
-    paas_dir: "{{ playbook_dir }}"
+    # the folder of apps.json, not playbook_dir: a CI checkout is wiped on every run, the controller must not live there
+    paas_dir: "{{ lookup('env', 'PAAS_APPS') | dirname }}"
     paas_env: "{{ lookup('env', 'HOME') }}/paas.env"
+    unit_dir: "{{ lookup('env', 'HOME') }}/.config/systemd/user"
     vdc_api: "{{ lookup('env', 'VDC_API') }}"
+  environment:                     # systemctl --user needs it, and the CI runner's service does not have it
+    XDG_RUNTIME_DIR: "/run/user/{{ lookup('pipe', 'id -u') }}"
   tasks:
     - name: Settings are loaded (set -a; . ~/paas.env; set +a)
       ansible.builtin.assert:
@@ -39,21 +43,39 @@
       check_mode: false
       failed_when: not access.json.internet
 
+    - name: Look for the old system-wide controller unit
+      ansible.builtin.stat: {path: /etc/systemd/system/paas-controller.service}
+      register: old_unit
+
+    - name: The old unit is gone (two controllers would fight over the same apps)
+      ansible.builtin.assert:
+        that: not old_unit.stat.exists
+        fail_msg: >-
+          Remove it once, by hand: sudo systemctl disable --now paas-controller &&
+          sudo rm /etc/systemd/system/paas-controller.service && sudo systemctl daemon-reload
+        quiet: true
+
+    - name: User units start at boot, without a login (linger)
+      ansible.builtin.command: loginctl enable-linger
+      args: {creates: "/var/lib/systemd/linger/{{ paas_user }}"}
+
+    - name: Folder for user units
+      ansible.builtin.file: {path: "{{ unit_dir }}", state: directory, mode: "0755"}
+
     - name: Controller unit
       ansible.builtin.template:
         src: templates/paas-controller.service.j2
-        dest: /etc/systemd/system/paas-controller.service
+        dest: "{{ unit_dir }}/paas-controller.service"
         mode: "0644"
-      become: true
       notify: restart controller
 
     - name: Controller runs, now and after a reboot
       ansible.builtin.systemd:
         name: paas-controller
+        scope: user
         state: started
         enabled: true
         daemon_reload: true
-      become: true
 
     - name: Apps the PaaS has now
       ansible.builtin.command: python3 router/paasctl.py list
@@ -72,5 +94,4 @@
 
   handlers:
     - name: restart controller
-      ansible.builtin.systemd: {name: paas-controller, state: restarted}
-      become: true
+      ansible.builtin.systemd: {name: paas-controller, scope: user, state: restarted}

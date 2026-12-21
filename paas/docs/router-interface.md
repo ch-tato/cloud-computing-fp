@@ -23,8 +23,8 @@ Change another owner's file only after telling them.
              "mem_mb": 400, "replicas": 2, "campus_port": 47100,
              "autoscale": {"enabled": true, "min": 2, "max": 4, "target_rps": 20}}}
    ```
-2. **The controller** runs on pc-campus as the systemd service `paas-controller` (made by `site.yml`), with
-   `~/paas.env`. Log: `journalctl -u paas-controller`.
+2. **The controller** runs on pc-campus as the systemd user service `paas-controller` (made by `site.yml`), with
+   `~/paas.env`. Log: `journalctl --user -u paas-controller`.
 3. **Router config is pulled**, not pushed: every router fetches `CONF_URL/<app>-router.conf` (served by the
    controller on pc-campus `:18080`, header `X-Router-Token`) and reloads nginx when it changes. Reason: the
    kit's `vdc-host exec` takes one-word commands only.

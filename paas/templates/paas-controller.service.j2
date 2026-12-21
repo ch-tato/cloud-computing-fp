@@ -1,11 +1,8 @@
 # {{ ansible_managed }}
 [Unit]
 Description=PaaS controller (apps.json -> routers and replicas through the container service)
-After=network-online.target
-Wants=network-online.target
 
 [Service]
-User={{ paas_user }}
 WorkingDirectory={{ paas_dir }}
 EnvironmentFile={{ paas_env }}
 ExecStart=/usr/bin/python3 router/controller.py
@@ -13,4 +10,4 @@ Restart=always
 RestartSec=5
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=default.target

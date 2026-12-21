@@ -49,12 +49,12 @@ Optional: `PAAS_REGISTRY` (where git-URL builds are pushed, default `ghcr.io/ch-
 ```bash
 ssh pc-campus
 cd ~/cloud-computing-fp
-./paas/up.sh          # asks the sudo password once (the controller's systemd unit)
+./paas/up.sh          # no sudo: the controller is a systemd user unit
 ./paas/up.sh          # again: PLAY RECAP changed=0, vdc.py "no changes"
 ```
 
 The first app's container hosts take a few minutes (each installs Docker). The controller's log:
-`journalctl -u paas-controller -f`.
+`journalctl --user -u paas-controller -f`.
 
 ## Use it
 

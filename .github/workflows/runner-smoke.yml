@@ -1,0 +1,46 @@
+# runner-smoke.yml - temporary test of the self-hosted runner. Run by hand (Actions > runner-smoke > Run workflow).
+# It prints only yes/no and HTTP codes, never an address or a password: the logs of a public repo are public.
+# Delete this file once the real pipelines have run.
+
+name: runner-smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: [self-hosted, vdc]
+    env:
+      VDC_API: ${{ secrets.VDC_API }}
+      VDC_USER: ${{ secrets.VDC_USER }}
+      VDC_PASS: ${{ secrets.VDC_PASS }}
+      CAMPUS_HOST: ${{ secrets.CAMPUS_HOST }}
+    steps:
+      - name: Runner user and Docker
+        run: |
+          echo "user: $(id -un), in docker group: $(id -nG | tr ' ' '\n' | grep -cx docker)"
+          docker version --format 'docker server {{.Server.Version}}'
+      - name: Python and Ansible
+        run: |
+          python3 --version
+          "$VDC_CI_VENV/bin/ansible-playbook" --version | head -1
+      - name: Secrets are filled in (names only)
+        run: |
+          fail=0
+          for v in VDC_API VDC_USER VDC_PASS CAMPUS_HOST; do
+            if [ -n "${!v}" ]; then echo "$v: set"; else echo "::error::$v is empty"; fail=1; fi
+          done
+          exit $fail
+      - name: Cloud API reachable (expect 200)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "$VDC_API/docs" || true)
+          echo "cloud API /docs: $code"
+          [ "$code" = 200 ]
+      - name: Container service reachable (expect 401)
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 8 "http://$CAMPUS_HOST:8091/addon/containers" || true)
+          echo "container service: $code"
+          [ "$code" = 401 ]

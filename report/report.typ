@@ -31,11 +31,11 @@
   columns: (auto, auto, auto),
   align: left,
   table.header[*Name*][*NRP*][*Part 1 role / Part 2 work*],
-  [Muhammad Quthbi Danish Abqori], todo[NRP], [Network and access / PaaS router and scaling],
-  [Raynald Ramadhani Fachriansyah], todo[NRP], todo[role],
-  [Ayesha Satrio], todo[NRP], todo[role],
-  [mamahda #todo[full name]], todo[NRP], todo[role],
-  [rafifaheem #todo[full name]], todo[NRP], todo[role],
+  [Muhammad Quthbi Danish Abqori], [5025241036], [Network and access / PaaS router and scaling],
+  [Raynald Ramadhani Fachriansyah], [5025240120], todo[role],
+  [Ayesha Nayla Satrio], [5025231195], todo[role],
+  [Gilbran Mahdavikia Raja], [5025241134], todo[role],
+  [Rafi Faheem Aziz], [5025231116], todo[role],
 ))
 
 #v(0.3em)
@@ -372,15 +372,15 @@ numbers from one real drill told us more than the design notes did.]
 // app-requests, customer-requests (21 Dec 14:23); meter loop restarted with it; PaaS IaC, docs and tests
 // committed from pc-campus.
 
-== Ayesha Satrio: #todo[role]
+== Ayesha Nayla Satrio: #todo[role]
 #todo[What you built, what went wrong, what you learned. One page.]
 
-== mamahda: #todo[role]
+== Gilbran Mahdavikia Raja: #todo[role]
 #todo[What you built, what went wrong, what you learned. One page.]
 // Material: up.sh from an empty tenant, second run changed=0 (21 Dec 07:54); controller as a systemd user
 // unit (12:54); D3 test with a teammate's deploy; git URL deploy; renamed and completed phase 1-5 evidence.
 
-== rafifaheem: #todo[role]
+== Rafi Faheem Aziz: #todo[role]
 #todo[What you built, what went wrong, what you learned. One page.]
 // Material: self-hosted runner on pc-campus; a commit that broke test_health and stopped the saas pipeline,
 // then the fix reaching production (21 Dec 13:46, 13:50); infra pipeline plan/apply/second run; demo rehearsal.

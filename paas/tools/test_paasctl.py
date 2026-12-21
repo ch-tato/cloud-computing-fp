@@ -60,7 +60,7 @@ print("ok      deploy twice -> apps.json unchanged")
 # a git URL: stub git and docker, so no network and no registry. "docker manifest" is the public check.
 BIN = tempfile.mkdtemp()
 for name, body in (("git", 'case "$*" in *private*) exit 128;; *rev-parse*) echo abc1234;; esac'),
-                   ("docker", 'case "$*" in *manifest*) exit ${NOT_PUBLIC:-0};; esac')):
+                   ("docker", 'case "$*" in *manifest*) exit ${NOT_PUBLIC:-0};; build*) eval "$DURING_BUILD";; esac')):
     with open(os.path.join(BIN, name), "w") as f:
         f.write(f"#!/bin/sh\n{body}\n")
     os.chmod(f.name, 0o755)
@@ -74,7 +74,9 @@ for env, url, why in (({}, "https://github.com/team/private.git", "git clone fai
     assert code != 0 and why in out and apps() == before, (url, out)
     print("refused deploy web", url, "->", out.splitlines()[-1])
 ENV["NOT_PUBLIC"] = "0"
+ENV["DURING_BUILD"] = "sed -i s/halo/changed-by-a-pipeline/ $PAAS_APPS"
 code, out = run("deploy", "web", URL + "#main", "--campus-port", "47103")
 assert code == 0 and json.loads(apps())["web"]["image"] == "ghcr.io/team/web:abc1234", out
+assert json.loads(apps())["hello"]["env"]["GREETING"] == "changed-by-a-pipeline", "a deploy during the build was undone"
 print("ok      deploy from a git URL ->", out.splitlines()[-1])
 print("ALL OK")

@@ -132,6 +132,8 @@ def main():
     if o.cmd == "deploy":
         if is_git(o.image):
             o.image = build_from_git(o.app, o.image)
+            apps = vp.load_apps(APPS)   # the build takes minutes: keep what a pipeline deployed meanwhile
+            check(o, apps)
         cur = apps.get(o.app, {})
         cur["image"] = o.image
         for k, v in (("port", o.port), ("mem_mb", o.mem), ("replicas", o.replicas), ("campus_port", o.campus_port)):

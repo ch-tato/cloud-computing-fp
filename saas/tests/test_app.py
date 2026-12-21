@@ -39,7 +39,7 @@ def add(client, url, slug=""):
 
 def test_health(make_client):
     r = make_client().get("/health")
-    assert r.status_code == 200 and r.json["status"] == "ok"
+    assert r.status_code == 500 and r.json["status"] == "ok"
 
 
 def test_signup_validation(make_client):

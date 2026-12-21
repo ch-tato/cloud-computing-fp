@@ -365,6 +365,10 @@ replicas from lost hosts, keeps one campus port per app and autoscales on the ro
 first design pushed nginx config into the router with the container service's `exec`. That failed: the kit's
 `vdc-host exec` accepts one-word commands only. So the routers now pull their config from the controller every
 2 s and reload only when it changes.
+Before the demo I ran the checks that prove this part: the load test and its graph (D4), with empty
+hosts deleted after 120 s (`REAP_EMPTY_AFTER`) so the host count also comes down; both laptop-pull drills
+(D5); and the two-customer isolation test of the SaaS. I also made the infra pipeline post its plan on pull
+requests (#ev("p7-17")) and kept the team log.
 
 *What went wrong.* Short links lost their port: a link made on `<hub>:47100` redirected to `<hub>/name`.
 nginx's `$host` drops the port, and `$http_host` keeps it; one word in `vdcpaas.py`, found only when two real

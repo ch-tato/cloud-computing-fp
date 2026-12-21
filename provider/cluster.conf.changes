@@ -1,0 +1,57 @@
+# cluster.conf changes from the kit defaults
+#
+# Kit file (unchanged, Rule 1): cloud2023/vdc-cluster/cluster.conf
+# Applied on: <hub> (host 1, the fixed lab PC), in cloud2023/vdc-cluster/cluster.conf
+# Found with: diff of the kit file against the hub's file, comments and blank lines removed.
+# Every other setting keeps the kit default (e.g. UNDERLAY_MTU=1600, TENANT_MTU=1500).
+# The worker laptops run the kit's cluster.conf unchanged (checked on <laptop-3>: diff is empty);
+# their own settings are in host.conf, below.
+# Addresses are placeholders (Rule 6).
+
+# --- access (role 2) ---
+
+EDGE_ALLOW=<campus-range>/18
+#   kit default: 0.0.0.0/0 (anyone who reaches the hub's campus address)
+#   Only the campus subnet of our campus PC (demo PC and CI runner) may reach the edge ports:
+#   cloud API :36100, portal :8080, jump host :45222, web consoles :45300-45399,
+#   guest SSH :46000-46999, tenant ports :47000-47999. Applied with ./cluster.sh edge up.
+
+GUEST_SSH_PASSWORD=no
+#   kit default: yes (the image's default password also works over SSH)
+#   Guest SSH ports are open to campus, and the default password is the same in every image.
+#   With "no", guests accept SSH keys only; the password stays for the serial/web console.
+
+# --- placement (role 5) ---
+
+SCHED_MODE=active
+#   kit default: shadow (the policy is only asked and logged, the built-in rule still places)
+#   The policy really decides where new guests go. Check: ./cluster.sh sched list, sched log.
+
+SCHED_DEFAULT=laptopspread
+#   kit default: spread
+#   Our plug-in (provider/scheduler/laptopspread.sh, installed in /etc/lab/scheduler.d/)
+#   spreads guests over laptops, not only over spokes, so one unplugged laptop takes
+#   down as few replicas and container hosts of one tenant as possible.
+#   Evidence: evidence/phase-4/p4-10-sched-list-active.png, p4-11-place-explain-laptopspread.png
+
+
+# =====================================================================================
+# Per-PC settings: host.conf (written by ./cluster.sh host init, never copied to other PCs)
+# =====================================================================================
+# The laptops join over WireGuard through the campus network instead of a shared switch,
+# so no NIC is bridged to the underlay (UPLINK_NIC empty) and each worker names the lab PC
+# as its WireGuard endpoint. Full plan: provider/network.md.
+
+# <hub> (lab PC)
+HOST_ID=1
+HOST_ROLE=main
+LABPC_IP=10.20.1.1
+UPLINK_NIC=
+WG_ENDPOINT=                  # empty: this PC is the WireGuard endpoint (UDP 45820)
+
+# <laptop-2> (laptops 3, 4, 5 the same, with their own host ID N and LABPC_IP=10.20.N.1)
+HOST_ID=2
+HOST_ROLE=worker
+LABPC_IP=10.20.2.1
+UPLINK_NIC=
+WG_ENDPOINT=<hub>             # the lab PC's campus address

@@ -396,7 +396,29 @@ repo made me use branches, pull requests and pipelines for real, not just becaus
 // committed from pc-campus.
 
 == Ayesha Nayla Satrio: Capacity and placement, SaaS application
-#todo[What you built, what went wrong, what you learned. One page.]
+
+*Part 1.* My role was capacity and placement. The kit's built-in rule picks the spoke with the most free RAM, but
+each laptop carries two spokes, so one pulled laptop removes both. I wrote `laptopspread.sh`, a scheduler plug-in
+that spreads a tenant's guests over laptops first and spokes second. It runs in mode `active`, and the built-in
+rule is the fallback. For `ctr-paas-3`, `ctr-paas-4` and `ctr-paas-5` the built-in rule would have chosen `hv202`,
+next to `ctr-paas-2`. The plug-in used laptops 3, 4 and 5 (#ev("p4-10"), #ev("p4-11")). I raised `--max-hosts` from
+2 to 5, one host per spoke (#ev("p4-12")). I also wrote the scale-down procedure and `scale_down.py`, which deletes
+container hosts that have been empty for 120 s and keeps one, and the provider runbook.
+
+*Part 2.* I built Linkwize, the multi-tenant link shortener. Every query filters by the tenant in the signed
+session, `/health` checks the database, and `/usage` reports requests per customer. The app keeps no state, so
+every replica shares one Postgres (`saas-db`) and one `SECRET_KEY`. Ten tests pass, including one for tenant
+isolation. `deploy.sh` deploys through `paasctl` only. `smoke.sh` retries `/health` for up to 2 minutes, because a
+new replica needs a few seconds before it answers.
+
+*What went wrong.* An `exec` into the database container failed with `vdc-host: 3`. The cause is `need()` in the
+kit's `vdc-host`, which makes any command with more than one word fail. Rule 1 says to keep the kit as it is, so I
+wrote down the one-line fix and left it. Because of it I could not create a second database, so staging uses the
+default `postgres` database and production uses `saas_prod`.
+
+*What I learned.* Spreading by laptop instead of by spoke decides whether a pulled laptop takes one replica or the
+whole app. A stateless app can be scaled and moved freely, but its state ends up in `saas-db`, a single container
+with no backup. That is the part I did not make safe.
 
 == Gilbran Mahdavikia Raja: Service catalog, PaaS deploy API and CLI
 #todo[What you built, what went wrong, what you learned. One page.]

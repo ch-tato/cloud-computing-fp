@@ -32,10 +32,10 @@ How this log was filled (remove this comment before the report):
 | 2026-12-20 ≤ 15:27 | TODO | `<hub>` | `cp cloud2023/vdc-portal/metrics.json provider/metrics.json`, set prices | Phase 4: meter config in our repo, not in the kit |
 | 2026-12-20 ≤ 15:27 | TODO | `<hub>` | `vdc_meter.py -c provider/metrics.json --password-file ~/.meter-pass --check`, then the loop | Phase 4: check the meter, then meter every 5 min (evidence `p4-04`, `p4-05`) |
 | 2026-12-20 15:12 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh mtu-check`, `host show`, `mtu-check` | Health sweep of the hub and every laptop: tunnels, MTU, autostart. |
-| 2026-12-20 15:31 | TODO | `<hub>` | `./cluster.sh sched install ~/laptopspread.sh` | Phase 4: install our placement policy (`provider/scheduler/laptopspread.sh`) |
+| 2026-12-20 15:31 | Ayesha Nayla Satrio | `<hub>` | `./cluster.sh sched install ~/laptopspread.sh` | Phase 4: install our placement policy (`provider/scheduler/laptopspread.sh`) |
 | 2026-12-20 15:43 | TODO | `<hub>` | Meter loop stopped by hand (last sample 15:43) | TODO: why it was stopped. Rounds until the restart are not metered |
-| 2026-12-20 15:57 | TODO | `<hub>` | `SCHED_DEFAULT=laptopspread` in `cluster.conf`; `./cluster.sh sched mode active` | Phase 4: the policy really places guests, spread over laptops (evidence `p4-10`, `p4-11`) |
-| 2026-12-20 ≤ 16:31 | TODO | `<hub>` | Restarted `vdc_containers.py` with `--max-hosts 5` | 2 hosts per tenant were too few for replicas spread over laptops (evidence `p4-12`) |
+| 2026-12-20 15:57 | Ayesha Nayla Satrio | `<hub>` | `SCHED_DEFAULT=laptopspread` in `cluster.conf`; `./cluster.sh sched mode active` | Phase 4: the policy really places guests, spread over laptops (evidence `p4-10`, `p4-11`) |
+| 2026-12-20 ≤ 16:31 | Ayesha Nayla Satrio | `<hub>` | Restarted `vdc_containers.py` with `--max-hosts 5` | 2 hosts per tenant were too few for replicas spread over laptops (evidence `p4-12`) |
 | 2026-12-20 ~18:20 | TODO | `<hub>` | Meter loop started again | Needed before the acceptance test |
 | 2026-12-20 18:25 | TODO | `<hub>` (portal, admin) | Onboard tenant `tenant-c`, admin `customer1`, internet on, default quota | Phase 5: the provider creates the customer's tenant |
 | 2026-12-20 18:28 | TODO | `<campus-pc>` (customer) | Container `web` (`nginx:alpine`): host `ctr-tenant-c-1` (hv302) failed, "dockerd did not start" | Phase 5 T3 attempt 1 failed; the provider did not touch the tenant |
@@ -47,8 +47,11 @@ How this log was filled (remove this comment before the report):
 | 2026-12-21 TODO | TODO | `<hub>` | `Ctrl-C` sent to the wrong tmux pane (`vdc:0`) stopped the container service for about 15 min; restarted with the same arguments | Incident: the PaaS controller could not manage containers and the meter lost container metrics for those rounds (runbook section 5) |
 | 2026-12-21 ≤ 07:01 | TODO | `<hub>` (portal, admin) | Onboard tenant `paas` (user `alice`) | Phase 6: the PaaS runs as a normal tenant (Rule 2, evidence `p6-01`, `p6-02`) |
 | 2026-12-21 07:01 | TODO | `<campus-pc>` | First PaaS apps: container hosts `ctr-paas-1` (hub), `ctr-paas-2` (hv201), then `ctr-paas-3..5` (hv301, hv401, hv501) at 07:35-07:38 | Phase 6: replicas spread over laptops by `laptopspread` |
+| 2026-12-21 07:20 | Ayesha Nayla Satrio | GitHub, laptop | Pushed the SaaS (Linkwize) to `saas/`: app with sign-up and per-customer data, `/health`, `/usage`, `Dockerfile`, `deploy.sh`, tests, pipeline draft | Phase 7: the multi-tenant SaaS (commits `2bc4bd0`, `b628d11`) |
 | 2026-12-21 07:54 | mamahda | `<campus-pc>` | `./paas/up.sh` on an empty `paas` tenant (`ctr-paas-1`, `ctr-paas-2` created again), then again: `changed=0`, vdc.py "no changes" | D3: IaC rebuilds the PaaS, second run changes nothing (evidence `p6-14`..`p6-17`) |
 | 2026-12-21 ≤ 09:09 | Rafi Faheem Aziz | `<campus-pc>` | Installed the self-hosted GitHub Actions runner (label `vdc`); ran `runner-smoke.yml` | CI runner on a campus PC outside the cluster |
+| 2026-12-21 09:27 | Ayesha Nayla Satrio | GitHub, laptop | Pushed `provider/runbook.md`, `provider/scale-down.md`, `provider/scale-down/scale_down.py` and `provider/scheduler/laptopspread.sh` | Phase 4: runbook and scale-down procedure |
+| 2026-12-21 11:51 | Ayesha Nayla Satrio | GitHub, laptop | `saas/smoke.sh`: `/health` check retries for up to 2 min. The push started the saas pipeline: test, build, staging and production green (run `50794734832`) | A new replica needs a few seconds before it answers; D4: a push reaches production (commit `e102a28`) |
 | 2026-12-21 11:54 | TODO | `<campus-pc>` | PaaS scaled out: container hosts `ctr-paas-3..5` again on hv301, hv401, hv501 | More replicas, each on its own laptop |
 | 2026-12-21 12:54 | mamahda | `<campus-pc>` | PaaS controller as a systemd user unit (`paas-controller`) | `up.sh` needs no sudo (evidence `p6-21`) |
 | 2026-12-21 ≤ 13:26 | mamahda | `<campus-pc>` | A teammate deployed, opened and deleted a sample app with `paasctl.py` | D3 done-when (evidence `p6-18`..`p6-20`) |

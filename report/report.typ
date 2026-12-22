@@ -404,9 +404,37 @@ repo made me use branches, pull requests and pipelines for real, not just becaus
 // unit (12:54); D3 test with a teammate's deploy; git URL deploy; renamed and completed phase 1-5 evidence.
 
 == Rafi Faheem Aziz: DC operations, PaaS deploy API and CLI
-#todo[What you built, what went wrong, what you learned. One page.]
-// Material: self-hosted runner on pc-campus; a commit that broke test_health and stopped the saas pipeline,
-// then the fix reaching production (21 Dec 13:46, 13:50); infra pipeline plan/apply/second run; demo rehearsal.
+
+*Part 1.* I was in charge of DC operations. I set up `<hub>` as host 1, the fixed main PC (Rule 5), with
+`host init 1`, `init`, `build` and `up`. The laptops join over WireGuard through the campus network, not over a
+shared switch, so I exported one join bundle per laptop with `host export --remote` and joined the four laptops
+as two spokes each (hv201 to hv502). I turned on `autostart` so the hub and the edge come back
+after a reboot, and put the first test guests on the spokes to close Phase 1.
+
+*Part 2.* I built the CI/CD half of the PaaS deploy CLI: a self-hosted GitHub Actions runner on `<campus-pc>`
+(outside the cluster, label `vdc`), images in GHCR tagged `saas:<sha7>`, and two pipelines. They call only
+`paasctl deploy` and `paasctl wait`, never `docker` or `hubctl` (Rule 2).
+The SaaS pipeline runs the tests, builds the image, deploys to staging and smoke-tests it, then updates
+production one replica at a time. If the production smoke test fails, it deploys the previous tag again. The
+infra pipeline runs check, plan and apply, then a second run that must change nothing.
+The repo and its logs are public, so addresses and credentials live in repository secrets, and the pipeline
+logs in with its own tenant account. Only pushes by collaborators reach the runner. A pull request gets a
+GitHub-hosted check job with no secrets.
+For D4 I broke a test on purpose, and the pipeline stopped at the test job (#ev("p7-05")). The fix then
+reached production (#ev("p7-06")). The infra pipeline's plan, apply and unchanged second run are in
+#ev("p7-07")..#ev("p7-09"). A one-line change reaches production in about two minutes.
+
+*What went wrong.* The run for the fix stopped at staging after 600 s. Container host `ctr-paas-3` kept
+failing with "dockerd did not start": the cgroups service was not running on the Alpine host image. The failed
+hosts used up the tenant's `--max-hosts 5`, so the rolling update had no room for its extra replica. I scaled
+`saas-staging` down to one replica to free space, changed the host script on `<hub>` to start cgroups before
+docker, deleted the failed host, created it again and re-ran the failed jobs. The change is one line and exists
+only on `<hub>`. I did not commit it into the kit.
+
+*What I learned.* The pipeline reported a timeout in staging, but the cause was two layers down, in container
+hosts that could not start docker. A rolling update needs one free replica slot, so a tenant at its host limit
+cannot deploy even a healthy image. The fix also touched a script in the kit, and Rule 1 says to use the kit
+as it is. I kept the kit unchanged in git and wrote the change down instead of committing it.
 
 // ---------------------------------------------------------------- appendix
 #pagebreak()

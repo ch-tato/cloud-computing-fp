@@ -118,8 +118,8 @@ Each layer talks only to the one below it, through an API:
   [*On-demand self-service*],
   [A new customer (`tenant-c`) logged in, started a container, read the bill, all from the customer account
    with no provider help (#ev("p5-01")..#ev("p5-08"), acceptance test #ev("p5-09")).],
-  [A teammate who did not write the CLI deployed, opened and deleted an app with `paasctl.py`
-   (#ev("p6-18")..#ev("p6-20")); a git URL deploy builds and pushes the image (#ev("p6-22")).],
+  [A sample app is deployed, opened and deleted with `paasctl.py` (#ev("p6-18")..#ev("p6-20")); a teammate
+   who did not write the CLI did the same. A git URL deploy builds and pushes the image (#ev("p6-22")).],
   [Customers sign up on the landing page and get their own workspace at once (#ev("p7-01"), #ev("p7-10")).],
 
   [*Broad network access*],
@@ -421,9 +421,43 @@ whole app. A stateless app can be scaled and moved freely, but its state ends up
 with no backup. That is the part I did not make safe.
 
 == Gilbran Mahdavikia Raja: Service catalog, PaaS deploy API and CLI
-#todo[What you built, what went wrong, what you learned. One page.]
-// Material: up.sh from an empty tenant, second run changed=0 (21 Dec 07:54); controller as a systemd user
-// unit (12:54); D3 test with a teammate's deploy; git URL deploy; renamed and completed phase 1-5 evidence.
+
+*Part 1.* My role was the service catalog, and I led Phase 3. I added the Alpine image that VMs and container
+hosts boot from, the machine types `tiny`, `small` and `medium` with their prices, and the default quota of 4 VMs,
+4 vCPU and 2048 MB per tenant. I started the container service with `medium` Alpine hosts and tried it as a
+customer: tenant `tenant-b` ran `nginx:alpine` from the portal and reached it on a campus port
+(#ev("p3-01")..#ev("p3-05")). The portal reads the meter's `metrics.json`, so its billing pages show the extra
+metrics next to VM-hours. I later put the portal, the container service and the meter in one tmux session, with a
+script that starts them again after `<hub>` reboots. `provider/catalog.md` is mine.
+
+*Part 2.* Rafi and I shared the PaaS deploy work; my half was the CLI and the IaC. I created the `paas` tenant,
+with its own admin and a separate account for the pipeline, and set up `<campus-pc>` to run them: Ansible in a
+venv, Docker without sudo, and a `paas.env` only its user can read. In `paasctl.py` I added input checks (14 kinds
+of bad input are refused), made `wait` check the replica count and the env as well as the image, and added deploy
+from a git URL: the CLI clones the repository, builds the image, pushes it to GHCR and deploys it
+(#ev("p6-22")). Every command was tried on the real cluster (#ev("p6-09")..#ev("p6-13")). A teammate who had not
+written the CLI deployed a sample app with it; no one took screenshots then, so #ev("p6-18")..#ev("p6-20") are
+my rerun of the same steps. The IaC is `tenant.yaml`, `apps.yml`, `site.yml` and `up.sh`: `vdc.py apply` for the
+tenant, then Ansible for the controller. From an emptied tenant `up.sh` rebuilt the PaaS, and a second run gave
+`changed=0` and `no changes` (#ev("p6-14")..#ev("p6-17")). Most of this reached git from `<campus-pc>`, whose
+git identity is a teammate's (`ae99ad1`).
+
+*What went wrong.* The first app never got its router config. The controller pushed it with the container
+service's `exec`, and the kit's `vdc-host` refuses any command longer than one word (`vdc-host: 3`). I confirmed
+that by changing the kit for one test and then restored it, because Rule 1 keeps the kit as it is. The fix went
+into our code: the controller serves each router's config over HTTP behind a token, and the router fetches it every
+2 s and reloads only after `nginx -t` passes. Next, `up.sh` stopped at a sudo prompt, because the controller was a
+system service, and a CI runner cannot type a password. The controller is now a systemd user unit, and `up.sh`
+needs no sudo (#ev("p6-21")). In Part 1 the first catalog had a `large` type with 2048 MB. No spoke can hold it,
+so every order for it would have failed, and I deleted it. My own first container failed with only
+`Run 'docker run --help'`: I had typed `nginx:alphine`, and the real error never reached the portal.
+
+*What I learned.* A catalog is a promise about hardware. A type or a quota the spokes cannot hold looks fine in the
+portal and fails only when a customer orders it, so the sizes have to come from the spoke. A quota is permission;
+the spoke is the capacity. In the PaaS, the CLI only writes down what the user wants and the controller makes it
+true, so a command that returns early, as `wait` did, misleads the pipeline that trusts it. IaC is proven only by
+running it twice: a second run that changes nothing shows that the files describe the state, not a list of steps.
+And when the kit's API refused something, the change had to happen in my layer, not in the one below.
 
 == Rafi Faheem Aziz: DC operations, PaaS deploy API and CLI
 
@@ -468,10 +502,11 @@ Copied from `provider/team-log.md` when this PDF was built. Times are UTC.
 #{
   let rows = read("/provider/team-log.md").split("\n")
     .filter(l => l.starts-with("| 20"))
-    .map(l => l.trim("|").split(" | ").map(c => c.trim().replace("`", "")))
+    // zero-width space after ".." so ranges like <laptop-2>..<laptop-5> can wrap instead of spilling into the next column
+    .map(l => l.trim("|").split(" | ").map(c => c.trim().replace("`", "").replace("..", "..\u{200B}")))
   set text(size: 7.4pt)
   table(
-    columns: (1.9cm, 1.9cm, 1.7cm, 1fr, 1fr),
+    columns: (1.7cm, 2.3cm, 2cm, 1.12fr, 1fr),
     inset: 3pt,
     table.header[*Date*][*Who*][*Host*][*Command / action*][*Why*],
     ..rows.filter(r => r.len() == 5).flatten().map(c => text(c)),

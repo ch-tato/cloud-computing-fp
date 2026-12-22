@@ -390,10 +390,40 @@ changed my design instead. We filled much of the team log afterwards from the hu
 repo made me use branches, pull requests and pipelines for real, not just because the assignment asked.
 
 == Raynald Ramadhani Fachriansyah: Metering and billing, Metering for PaaS and SaaS
-#todo[What you built (Part 1 and Part 2), what went wrong, what you learned. One page.]
-// Material from the team log and git: new provider/metrics.json with vm-hours, container-hours, app-hours,
-// app-requests, customer-requests (21 Dec 14:23); meter loop restarted with it; PaaS IaC, docs and tests
-// committed from pc-campus.
+*Part 1.* My role was metering and billing. The kit already has the meter (`vdc_meter.py`) and an invoice page in
+the portal, so I did not write a meter. I copied the kit's `metrics.json` to `provider/metrics.json`, so the
+provider's prices live in our repo, and set them: disk \$0.10 per GB-month, public tunnel \$0.01 per hour,
+tenant internet \$0.002 per hour and container vCPU \$0.01 per vCPU-hour. `accounts` and `traffic` stay off, we do not sell them. The meter runs as a loop on `<hub>` in tmux, one round every 5 minutes into
+`state/meter.db`, and the portal reads the same file with `--meter-config`, so the extra metrics show on the
+invoice. A `gauge` metric is a level times time (a running VM); an `amount` metric is what was used since the
+last round. I proved the chain with the acceptance test: `tenant-c` started a container from the portal
+and its vCPU-hours, disk and internet appeared in `--report`, the billing overview and the invoice
+(#ev("p4-06")..#ev("p4-09"), #ev("p5-05")..#ev("p5-07")).
+
+*Part 2.* I extended the same meter to the PaaS and the SaaS, on three levels. Level 1 is `vm-hours`, the running
+VMs. Level 2 is the PaaS app: `container-hours` per container, `app-hours` per app (`provider/meter/app_hours.py`
+groups `saas-1`, `saas-2` and `saas-router` under `saas`) and `app-requests` at the router. Level 3 is the SaaS
+customer: `customer-requests`, the only metric that is billed (\$0.00001 per request). The others have price 0,
+so nothing is charged twice. The router and Ayesha's `GET /usage` only give running totals, so
+`provider/meter/usage_delta.py` keeps the last total and prints the difference. The first run prints 0 so history
+is not billed, a total that went down counts as new, and an endpoint that fails is skipped and caught up in the
+next round. I wrote the `/usage` contract (`saas/usage-contract.json`) so Ayesha could build to it. `provider/meter/reconcile.py` checks that the levels agree, and 26 unit tests cover the scripts. I also
+committed the PaaS files that existed only on `<campus-pc>` (IaC, docs, tests), so the repo matched what ran.
+Two customers, `app-test` and `demo`, showed 21 and 11 requests in `/usage` and the same numbers in the meter
+report (#ev("p7-02"), #ev("p7-03"), #ev("p7-10")..#ev("p7-12")).
+
+*What went wrong.* The hub cannot reach its own campus port, because the port forward only works for traffic
+coming from outside, so the request metrics run on `<campus-pc>` over SSH. Tokens stay in files with mode 600 on
+that PC and never in the repo. On 21 Dec I sent `Ctrl-C` to the wrong tmux pane. It held the container service, not
+the meter. The service was down for about 15 minutes, a second meter loop started for a short time and a few rounds
+have missing or doubled samples (team log). The meter had also been stopped by hand on 20 Dec, so there is a gap
+before the acceptance test. The router counted 3864 requests while the customers made 32; the rest is traffic with
+no customer, mostly the controller reading the router every 5 s, and `reconcile.py` subtracts that estimate.
+
+*What I learned.* Metering only works if every number has one place it can be read from, and a total is not an
+amount: a counter must be turned into a difference, with rules for the first run, resets and failures. Levels that
+should agree need a script that checks them, or the gap looks like a bug. I also learned to name the pane in every command and to write the pane layout in the runbook before
+anyone types into the wrong one.
 
 == Ayesha Nayla Satrio: Capacity and placement, SaaS application
 

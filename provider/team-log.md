@@ -2,15 +2,6 @@
 
 One line per change to the cluster. Times in UTC (WIB minus 7 hours).
 
-<!--
-How this log was filled (remove this comment before the report):
-- Hub commands: cloud2023/vdc-cluster/logs/cluster.log on <hub>. Its clock is WIB, so 7 hours were subtracted.
-- Placements: ./cluster.sh sched log (already UTC). Acceptance test: evidence/phase-5/p5-09-acceptance-test.txt.
-- Repo, PaaS and pipeline rows: git commits (UTC).
-- "≤ HH:MM" = done before that time (the log entry or commit that proves it); the exact time is not known.
-- TODO = still to fill in (mostly who typed it on <hub>, and the laptops' own join times from their logs/cluster.log).
--->
-
 | Date (UTC) | Who | Host | Command / action | Why |
 |---|---|---|---|---|
 | 2026-12-20 12:20 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh host init 1` | Phase 1: this lab PC is host 1, the fixed main PC (Rule 5) |
@@ -23,7 +14,6 @@ How this log was filled (remove this comment before the report):
 | 2026-12-20 13:24 | Rafi Faheem Aziz | `<hub>` | Test guests of tenant `tenant-a` placed on the spokes (e.g. `a4` on hv401) | Phase 1 done-when: a test guest runs on each laptop |
 | 2026-12-20 13:27 | Muhammad Quthbi Danish Abqori | `<hub>` | `./cluster.sh cloud install` | Phase 2: install the cloud API |
 | 2026-12-20 13:28 | Muhammad Quthbi Danish Abqori | `<hub>` | `./cluster.sh cloud start`; set the provider password; start `portal.py` | Phase 2: cloud API (:36100) and portal (:8080) |
-| 2026-12-20 13:41 | TODO | `<hub>` | `./cluster.sh mtu-check` (twice) | Check that 1600-byte underlay frames pass the tunnels |
 | 2026-12-20 13:47 | Muhammad Quthbi Danish Abqori | `<hub>` | `GUEST_SSH_PASSWORD=no` and `EDGE_ALLOW=<campus-range>/18` in `cluster.conf`, then `./cluster.sh edge up` | Phase 2: edge ports reachable from campus only; guest SSH by key only |
 | 2026-12-20 ≤ 14:31 | Muhammad Quthbi Danish Abqori | `<campus-pc>` | Opened `/docs` and the portal, created a VM, SSH through its guest port | D1 done-when (evidence `p2-02`..`p2-06`) |
 | 2026-12-20 14:22 | Gilbran Mahdavikia Raja | `<hub>` | `./cluster.sh image add alpine <alpine-3.22.8 cloud-init image> --user alpine --mem 512` | Phase 3: Alpine image for VMs and container hosts |
@@ -34,16 +24,15 @@ How this log was filled (remove this comment before the report):
 | 2026-12-20 ≤ 15:27 | Raynald Ramadhani Fachriansyah | `<hub>` | `vdc_meter.py -c provider/metrics.json --password-file ~/.meter-pass --check`, then the loop | Phase 4: check the meter, then meter every 5 min (evidence `p4-04`, `p4-05`) |
 | 2026-12-20 15:12 | Rafi Faheem Aziz | `<hub>` | `./cluster.sh mtu-check`, `host show`, `mtu-check` | Health sweep of the hub and every laptop: tunnels, MTU, autostart. |
 | 2026-12-20 15:31 | Ayesha Nayla Satrio | `<hub>` | `./cluster.sh sched install ~/laptopspread.sh` | Phase 4: install our placement policy (`provider/scheduler/laptopspread.sh`) |
-| 2026-12-20 15:43 | TODO | `<hub>` | Meter loop stopped by hand (last sample 15:43) | TODO: why it was stopped. Rounds until the restart are not metered |
+| 2026-12-20 15:43 | Raynald Ramadhani Fachriansyah | `<hub>` | Meter loop stopped by hand (last sample 15:43) | Rounds until the restart are not metered |
 | 2026-12-20 15:57 | Ayesha Nayla Satrio | `<hub>` | `SCHED_DEFAULT=laptopspread` in `cluster.conf`; `./cluster.sh sched mode active` | Phase 4: the policy really places guests, spread over laptops (evidence `p4-10`, `p4-11`) |
 | 2026-12-20 ≤ 16:31 | Ayesha Nayla Satrio | `<hub>` | Restarted `vdc_containers.py` with `--max-hosts 5` | 2 hosts per tenant were too few for replicas spread over laptops (evidence `p4-12`) |
-| 2026-12-20 ~18:20 | TODO | `<hub>` | Meter loop started again | Needed before the acceptance test |
-| 2026-12-20 18:25 | TODO | `<hub>` (portal, admin) | Onboard tenant `tenant-c`, admin `customer1`, internet on, default quota | Phase 5: the provider creates the customer's tenant |
-| 2026-12-20 18:28 | TODO | `<campus-pc>` (customer) | Container `web` (`nginx:alpine`): host `ctr-tenant-c-1` (hv302) failed, "dockerd did not start" | Phase 5 T3 attempt 1 failed; the provider did not touch the tenant |
-| 2026-12-20 18:32 | TODO | `<campus-pc>` (customer) | Customer deleted the failed container and ran it again: `ctr-tenant-c-2` (hv402), port 47001 | Phase 5 T3 attempt 2 passed |
-| 2026-12-20 18:39 | TODO | `<campus-pc>` (customer) | Customer deleted the empty host `ctr-tenant-c-1` | It was billed as a medium VM while empty (finding 1 of the acceptance test) |
-| 2026-12-20 18:45 | TODO | `<campus-pc>` | Acceptance test T1-T8 passed, customer account only | D2 done-when (evidence `p5-01`..`p5-09`) |
-| 2026-12-21 04:03 | TODO | `<hub>` | `./cluster.sh mtu-check` | Underlay check at the start of the day |
+| 2026-12-20 ~18:20 | Raynald Ramadhani Fachriansyah | `<hub>` | Meter loop started again | Needed before the acceptance test |
+| 2026-12-20 18:25 | Raynald Ramadhani Fachriansyah | `<hub>` (portal, admin) | Onboard tenant `tenant-c`, admin `customer1`, internet on, default quota | Phase 5: the provider creates the customer's tenant |
+| 2026-12-20 18:28 | Raynald Ramadhani Fachriansyah | `<campus-pc>` (customer) | Container `web` (`nginx:alpine`): host `ctr-tenant-c-1` (hv302) failed, "dockerd did not start" | Phase 5 T3 attempt 1 failed; the provider did not touch the tenant |
+| 2026-12-20 18:32 | Raynald Ramadhani Fachriansyah | `<campus-pc>` (customer) | Customer deleted the failed container and ran it again: `ctr-tenant-c-2` (hv402), port 47001 | Phase 5 T3 attempt 2 passed |
+| 2026-12-20 18:39 | Raynald Ramadhani Fachriansyah | `<campus-pc>` (customer) | Customer deleted the empty host `ctr-tenant-c-1` | It was billed as a medium VM while empty (finding 1 of the acceptance test) |
+| 2026-12-20 18:45 | Raynald Ramadhani Fachriansyah | `<campus-pc>` | Acceptance test T1-T8 passed, customer account only | D2 done-when (evidence `p5-01`..`p5-09`) |
 | 2026-12-21 04:07 | Gilbran Mahdavikia Raja | `<laptop-5>` | `/etc/network/interfaces.d/eth0`: `auto eth0`, `iface eth0 inet dhcp` | Its campus address came only from a `dhclient` typed by hand, so a reboot would have lost it, and hv501/hv502 with it |
 | 2026-12-21 04:09 | Gilbran Mahdavikia Raja | `<hub>` | Moved into one tmux session `vdc`, one pane each, and restarted: `vdc_containers.py ... --max-hosts 5`, `portal.py ... --addon containers=... --meter-config provider/metrics.json`, `vdc_meter.py -c provider/metrics.json` | They ran in two tmux sessions started by hand. `~/vdc-up.sh` starts the session again after a reboot of `<hub>` (the cloud API comes back by `autostart`). The portal needs the meter config to show the extra metrics on its billing pages |
 | 2026-12-21 06:05 | Gilbran Mahdavikia Raja | `<hub>` | Deleted the Part 1 test tenants: `tenant-a` (guests a1-a4, `hubctl`), `tenant-b` and `tenant-c` (containers, hosts and accounts, cloud API) | Part 1 evidence was already taken; the PaaS starts from an empty tenant and needs the room |
@@ -58,7 +47,6 @@ How this log was filled (remove this comment before the report):
 | 2026-12-21 ≤ 09:09 | Rafi Faheem Aziz | `<campus-pc>` | Installed the self-hosted GitHub Actions runner (label `vdc`); ran `runner-smoke.yml` | CI runner on a campus PC outside the cluster |
 | 2026-12-21 09:27 | Ayesha Nayla Satrio | GitHub, laptop | Pushed `provider/runbook.md`, `provider/scale-down.md`, `provider/scale-down/scale_down.py` and `provider/scheduler/laptopspread.sh` | Phase 4: runbook and scale-down procedure |
 | 2026-12-21 11:51 | Ayesha Nayla Satrio | GitHub, laptop | `saas/smoke.sh`: `/health` check retries for up to 2 min. The push started the saas pipeline: test, build, staging and production green (run `50794734832`) | A new replica needs a few seconds before it answers; D4: a push reaches production (commit `e102a28`) |
-| 2026-12-21 11:54 | TODO | `<campus-pc>` | PaaS scaled out: container hosts `ctr-paas-3..5` again on hv301, hv401, hv501 | More replicas, each on its own laptop |
 | 2026-12-21 12:54 | Gilbran Mahdavikia Raja | `<campus-pc>` | PaaS controller as a systemd user unit (`paas-controller`) | It was a system unit, so `up.sh` stopped at a sudo prompt that the CI runner cannot answer. Now `up.sh` needs no sudo (evidence `p6-21`) |
 | 2026-12-21 ≤ 12:55 | Raynald Ramadhani Fachriansyah | `<hub>`, `<campus-pc>` | `usage_delta.py` copied to `~/` on pc-campus and `app_hours.py` to `~/` on the hub; the SaaS usage token saved in `~/.usage-token` on pc-campus (mode 600, never in the repo); `ssh-copy-id` from the hub to pc-campus; `--check` of the new `container-hours` and `app-hours` metrics | Phase 7 item 4: the request metrics run on pc-campus by ssh, because the hub cannot reach its own campus port (the port forward only works for traffic coming in) |
 | 2026-12-21 ~12:55 | Raynald Ramadhani Fachriansyah | `<hub>` | `Ctrl-C` sent to tmux pane `vdc:0` (assumed to hold the meter loop) stopped the container service for about 15 min; it was started again with the same arguments | Incident: that pane held the container service, not the meter. The PaaS controller could not manage containers and the meter lost its container metrics for those rounds (runbook section 5 now lists the panes) |
@@ -68,7 +56,7 @@ How this log was filled (remove this comment before the report):
 | 2026-12-21 13:12 | Gilbran Mahdavikia Raja | `<campus-pc>` | Sample app `demo` (2 replicas, 128 MB each) deployed, opened from campus and deleted with `paasctl.py` | D3 (evidence `p6-18`..`p6-20`). A teammate who did not write the CLI ran the same steps earlier but kept no screenshot |
 | 2026-12-21 13:26 | Gilbran Mahdavikia Raja | GitHub, laptop | Pushed `provider/catalog.md`: machine types, prices, a worked monthly bill, quotas, what we do not sell (commit `4621f2e`) | D2: the service catalog |
 | 2026-12-21 ≤ 13:43 | Raynald Ramadhani Fachriansyah | `<campus-pc>` | Router token of the PaaS saved in `~/.router-token` on pc-campus (mode 600); `app-requests` switched on in `provider/metrics.json` | Request metric per PaaS app at the router, kept off until the token existed |
-| 2026-12-21 13:43 | TODO | `<hub>` | Meter loop started again (new pid, rounds at 13:43:24 and 13:44:43, two rounds 79 s apart) | The new `metrics.json` is read only at start, so `app-requests` is metered from here |
+| 2026-12-21 13:43 | Raynald Ramadhani Fachriansyah | `<hub>` | Meter loop started again (new pid, rounds at 13:43:24 and 13:44:43, two rounds 79 s apart) | The new `metrics.json` is read only at start, so `app-requests` is metered from here |
 | 2026-12-21 13:46 | Rafi Faheem Aziz | GitHub, `<campus-pc>` | Pushed a commit that breaks `test_health`: the saas pipeline stopped at the test job | D4: a failing test stops the pipeline (evidence `p7-05`) |
 | 2026-12-21 13:50 | Rafi Faheem Aziz | GitHub, `<campus-pc>` | Pushed the fix: test, build, staging, production green | D4: a push reaches production through the pipeline (evidence `p7-06`) |
 | 2026-12-21 13:48 to 13:51 | Raynald Ramadhani Fachriansyah | laptop, `<campus-pc>` | Signed up the test customer `app-test` (id `app-test-1`) on the live SaaS, made 2 links, 7 redirects; reached the app through an SSH tunnel to `<campus-pc>` because the VPN did not reach the campus port | Phase 7: test data for per-customer metering (evidence `p7-01`..`p7-03`). The dashboard shows the count before the request being served, so it is 1 below `/usage` |

@@ -154,6 +154,11 @@ the landing and login pages, `/health`, `/usage`, and above all the controller r
 every 5 s, which alone is about 720 requests an hour. `provider/meter/reconcile.py` subtracts that known polling
 and reports what is left.
 
+The meter has two known gaps. It was stopped by hand on 20 Dec from 15:43 to about 18:20 UTC, so those rounds are
+not metered, and the acceptance test ran after the restart. On 21 Dec at about 12:55 UTC a `Ctrl-C` in the wrong tmux pane stopped
+the container service for about 15 minutes, and a second meter loop ran for a short time, so a few rounds have
+missing or doubled container samples (team log). The reconcile windows start at 14:27 UTC on 21 Dec, after both.
+
 // ---------------------------------------------------------------- 3
 = Service catalog and pricing
 
@@ -278,7 +283,7 @@ for the 502s in the load test.
 // ---------------------------------------------------------------- 6
 = Contribution ledger
 
-The `vm-hours` metric was added to `provider/metrics.json` on 21 Dec at 14:23, so the meter has VM-hours from
+The `vm-hours` metric was added to `provider/metrics.json` on 21 Dec at 14:27, so the meter has VM-hours from
 then until the report was read about 9 hours later. In that window every metered VM belonged to one tenant,
 `paas`: its five container hosts, 39.42 VM-hours in total. We mapped each host to a laptop with `hubctl vms`,
 the team log and the drills. Host names are reused (`ctr-paas-2` ran on laptop 2 until drill (b) took it away
